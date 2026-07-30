@@ -879,7 +879,8 @@ class AttendanceViewModel @Inject constructor(
     }
 
     suspend fun importBackupJson(raw: String) {
-        repository.importBackup(backupJson.decodeFromString(raw))
+        // Accepts both the current backup schema and the legacy attendance-only export.
+        repository.importBackup(com.rollcall.app.data.parseBackup(raw, backupJson))
     }
 
     suspend fun importCalendarIcs(raw: String): Int {

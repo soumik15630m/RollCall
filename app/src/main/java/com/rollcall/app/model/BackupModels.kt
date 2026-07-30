@@ -18,16 +18,17 @@ data class BackupRitualMark(
 
 @Serializable
 data class BackupSnapshot(
-    val exportedAt: Long,
-    val subjects: List<Subject>,
-    val routine: Map<String, List<Period>>,
-    val settings: Settings,
-    val holidays: List<String>,
-    val attendance: List<BackupMark>,
-    val tasks: List<Task>,
-    val rituals: List<Ritual>,
-    val ritualMarks: List<BackupRitualMark>,
-    val focusSessions: List<FocusSession>,
-    val sanctuaryAssets: List<SanctuaryAsset>,
-    val journalEntries: List<JournalEntry>
+    val exportedAt: Long = 0L,
+    val subjects: List<Subject> = emptyList(),
+    val routine: Map<String, List<Period>> = emptyMap(),
+    val settings: Settings = Settings(),
+    val holidays: List<String> = emptyList(),
+    val attendance: List<BackupMark> = emptyList(),
+    // Defaults keep imports tolerant of older/newer files that omit some sections.
+    val tasks: List<Task> = emptyList(),
+    val rituals: List<Ritual> = emptyList(),
+    val ritualMarks: List<BackupRitualMark> = emptyList(),
+    val focusSessions: List<FocusSession> = emptyList(),
+    val sanctuaryAssets: List<SanctuaryAsset> = emptyList(),
+    val journalEntries: List<JournalEntry> = emptyList()
 )
