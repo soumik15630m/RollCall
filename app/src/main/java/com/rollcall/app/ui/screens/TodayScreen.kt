@@ -151,14 +151,14 @@ fun TodayScreen(
                                     text = timeLabel.uppercase(),
                                     fontFamily = MonoFont,
                                     fontSize = 10.sp,
-                                    color = if (isDark) InkFaintDark else InkFaint,
+                                    color = colors.inkFaint,
                                     letterSpacing = 1.sp
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = subjectName,
                                     fontSize = 17.sp,
-                                    color = if (isDark) InkDark else Ink,
+                                    color = colors.ink,
                                     fontWeight = FontWeight.Medium,
                                     fontFamily = BodyFont,
                                     modifier = Modifier.clickable { onOpenTasks(p.subjectId) }
@@ -194,7 +194,7 @@ private fun DateNavigation(currentDateKey: String, isToday: Boolean, onDateChang
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "Previous Day",
-                tint = if (isDark) InkFaintDark else InkFaint
+                tint = colors.inkFaint
             )
         }
 
@@ -204,13 +204,13 @@ private fun DateNavigation(currentDateKey: String, isToday: Boolean, onDateChang
                 text = (FULL_DAY[dayKey] ?: dayKey) + if (isToday) " (Today)" else "",
                 fontFamily = DisplayFont,
                 fontSize = 22.sp,
-                color = if (isDark) InkDark else Ink,
+                color = colors.ink,
                 fontWeight = FontWeight.Medium
             )
             Text(
                 text = prettyDate(currentDateKey),
                 fontSize = 13.sp,
-                color = if (isDark) InkDimDark else InkDim,
+                color = colors.inkDim,
                 modifier = Modifier.padding(top = 2.dp),
                 fontFamily = BodyFont
             )
@@ -220,7 +220,7 @@ private fun DateNavigation(currentDateKey: String, isToday: Boolean, onDateChang
             Icon(
                 Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = "Next Day",
-                tint = if (isDark) InkFaintDark else InkFaint
+                tint = colors.inkFaint
             )
         }
     }
@@ -244,7 +244,7 @@ private fun JournalSection(viewModel: AttendanceViewModel, date: String) {
         Text(
             text = "What was the highlight of your sanctuary today?",
             fontSize = 15.sp,
-            color = if (isDark) InkDark else Ink,
+            color = colors.ink,
             fontFamily = BodyFont,
             modifier = Modifier.padding(bottom = 16.dp)
         )

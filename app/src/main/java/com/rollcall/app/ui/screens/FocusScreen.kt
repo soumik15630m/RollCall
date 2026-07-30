@@ -159,7 +159,7 @@ fun FocusScreen(
                     text = "Focus Sanctuary",
                     fontFamily = DisplayFont,
                     fontSize = 24.sp,
-                    color = if (isDark) InkDark else Ink,
+                    color = colors.ink,
                     fontWeight = FontWeight.Medium
                 )
 
@@ -307,7 +307,7 @@ fun FocusScreen(
                     fontFamily = MonoFont,
                     fontSize = 48.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (isDark) InkDark else Ink
+                    color = colors.ink
                 )
             }
 
@@ -396,7 +396,7 @@ private fun FocusConfig(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (active) Sage else (if (isDark) CharcoalSoft else Stone))
+                        .background(if (active) Sage else (colors.surfaceMuted))
                         .clickable {
                             SanctuaryHaptics.tick(haptic)
                             onSubjectSelect(subject.id)
@@ -406,7 +406,7 @@ private fun FocusConfig(
                     Text(
                         text = subject.name,
                         fontSize = 12.sp,
-                        color = if (active) Oatmeal else (if (isDark) InkDark else Ink)
+                        color = if (active) Oatmeal else (colors.ink)
                     )
                 }
             }
@@ -432,7 +432,7 @@ private fun FocusConfig(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (active) Sage.copy(alpha = 0.2f) else Color.Transparent)
-                            .border(1.dp, if (active) Sage else (if (isDark) InkFaintDark else InkFaint), RoundedCornerShape(12.dp))
+                            .border(1.dp, if (active) Sage else (colors.inkFaint), RoundedCornerShape(12.dp))
                             .clickable {
                                 SanctuaryHaptics.tick(haptic)
                                 onTaskSelect(if (active) null else task.id)
@@ -442,7 +442,7 @@ private fun FocusConfig(
                         Text(
                             text = task.title,
                             fontSize = 12.sp,
-                            color = if (active) Sage else (if (isDark) InkDimDark else InkDim)
+                            color = if (active) Sage else (colors.inkDim)
                         )
                     }
                 }
@@ -513,7 +513,7 @@ private fun DurationPickerRow(
         Text(
             text = if (isDark) "Local only" else "Local only",
             fontSize = 10.sp,
-            color = if (isDark) InkFaintDark else InkFaint,
+            color = colors.inkFaint,
             modifier = Modifier.padding(top = 8.dp)
         )
     }
@@ -545,7 +545,7 @@ private fun FocusPresetStrip(
             presets.forEach { preset ->
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = if (isDark) CharcoalSoft else Stone,
+                    color = colors.surfaceMuted,
                     border = BorderStroke(1.dp, Sage.copy(alpha = 0.18f))
                 ) {
                     Row(
@@ -567,7 +567,7 @@ private fun FocusPresetStrip(
                             SanctuaryHaptics.cost(haptic)
                             onPresetDelete(preset.name)
                         }, modifier = Modifier.size(28.dp)) {
-                            Text("×", color = if (isDark) InkDark else Ink, fontSize = 12.sp)
+                            Text("×", color = colors.ink, fontSize = 12.sp)
                         }
                     }
                 }
@@ -589,7 +589,7 @@ private fun FocusHistorySection(
             Text(
                 text = "No focus sessions yet. Start one to build your rhythm.",
                 fontSize = 14.sp,
-                color = if (isDark) InkFaintDark else InkFaint,
+                color = colors.inkFaint,
                 fontFamily = BodyFont
             )
         }
@@ -614,7 +614,7 @@ private fun FocusHistorySection(
         Text(
             text = "Today: ${formatDuration(todayMillis)}  ·  7 days: ${formatDuration(weekMillis)}",
             fontSize = 12.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = MonoFont
         )
         Spacer(modifier = Modifier.height(12.dp))
@@ -627,7 +627,7 @@ private fun FocusHistorySection(
                 val task = session.taskId?.let { taskId -> tasks.find { it.id == taskId }?.title }
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = if (isDark) CharcoalSoft else Stone
+                    color = colors.surfaceMuted
                 ) {
                     Row(
                         modifier = Modifier
@@ -641,12 +641,12 @@ private fun FocusHistorySection(
                                 text = subject,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = if (isDark) InkDark else Ink
+                                color = colors.ink
                             )
                             Text(
                                 text = listOfNotNull(task, sessionDate(session.timestamp)).joinToString(" · "),
                                 fontSize = 10.sp,
-                                color = if (isDark) InkFaintDark else InkFaint,
+                                color = colors.inkFaint,
                                 fontFamily = MonoFont
                             )
                         }

@@ -401,7 +401,7 @@ fun RollCallApp() {
                 onDismissRequest = { showSettingsSheet = false },
                 sheetState = sheetState,
                 containerColor = MaterialTheme.colorScheme.surface,
-                dragHandle = { BottomSheetDefaults.DragHandle(color = if (isDark) InkFaintDark else InkFaint) }
+                dragHandle = { BottomSheetDefaults.DragHandle(color = colors.inkFaint) }
             ) {
                 SettingsSheetContent(
                     viewModel = viewModel,
@@ -909,7 +909,7 @@ private fun IslandItem(
 ) {
     val isDark = isSystemInDarkTheme()
     val contentColor by animateColorAsState(
-        targetValue = if (active) MaterialTheme.colorScheme.primary else (if (isDark) InkFaintDark else InkFaint),
+        targetValue = if (active) MaterialTheme.colorScheme.primary else (colors.inkFaint),
         animationSpec = tween(CalmMotion.RelaxedDurationMs, easing = CalmMotion.EaseSoft),
         label = "island_item_color"
     )

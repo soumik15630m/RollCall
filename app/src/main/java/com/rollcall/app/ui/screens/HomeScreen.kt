@@ -147,7 +147,7 @@ fun HomeScreen(
                                             fontSize = 11.sp,
                                             fontFamily = MonoFont,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isDark) InkFaintDark else InkFaint
+                                            color = colors.inkFaint
                                         )
                                     }
                                 }
@@ -165,8 +165,8 @@ fun HomeScreen(
                                                 },
                                                 label = { Text(ritual.icon, fontSize = 12.sp) },
                                                 colors = AssistChipDefaults.assistChipColors(
-                                                    containerColor = if (ritual.isDone) Sage.copy(alpha = 0.18f) else if (isDark) CharcoalSoft else Stone,
-                                                    labelColor = if (ritual.isDone) Sage else if (isDark) InkDark else Ink
+                                                    containerColor = if (ritual.isDone) Sage.copy(alpha = 0.18f) else colors.surfaceMuted,
+                                                    labelColor = if (ritual.isDone) Sage else colors.ink
                                                 )
                                             )
                                         }
@@ -175,7 +175,7 @@ fun HomeScreen(
                                                 onClick = onOpenRituals,
                                                 label = { Text("+${rituals.size - 3}", fontSize = 11.sp) },
                                                 colors = AssistChipDefaults.assistChipColors(
-                                                    containerColor = if (isDark) CharcoalSoft else Stone,
+                                                    containerColor = colors.surfaceMuted,
                                                     labelColor = Sage
                                                 )
                                             )
@@ -315,7 +315,7 @@ fun HomeScreen(
                     Text(
                         text = "Your dashboard is trimmed down to the essentials for a quieter landing.",
                         fontSize = 13.sp,
-                        color = if (isDark) InkDimDark else InkDim,
+                        color = colors.inkDim,
                         fontFamily = BodyFont,
                         lineHeight = 18.sp,
                         modifier = Modifier.padding(top = 8.dp)
@@ -409,7 +409,7 @@ private fun SummaryRow(
                 text = subtitle,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (isDark) InkDark else Ink,
+                color = colors.ink,
                 fontFamily = BodyFont
             )
         }
@@ -431,7 +431,7 @@ private fun StatusCard(title: String, value: String, color: Color, modifier: Mod
                 text = title.uppercase(),
                 fontSize = 9.sp,
                 letterSpacing = 1.5.sp,
-                color = if (isDark) InkFaintDark else InkFaint,
+                color = colors.inkFaint,
                 fontWeight = FontWeight.Bold,
             )
             Spacer(modifier = Modifier.height(8.dp))

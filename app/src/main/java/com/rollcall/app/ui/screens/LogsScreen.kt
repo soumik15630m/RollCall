@@ -1,5 +1,7 @@
 package com.rollcall.app.ui.screens
 
+import com.rollcall.app.ui.theme.colors
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -79,13 +81,13 @@ fun LogsScreen(viewModel: AttendanceViewModel, embedded: Boolean = false) {
                 text = "Attendance Logs",
                 fontFamily = DisplayFont,
                 fontSize = 28.sp,
-                color = if (isDark) InkDark else Ink,
+                color = colors.ink,
                 fontWeight = FontWeight.Medium
             )
             Text(
                 text = "Chronological history of all marked classes",
                 fontSize = 14.sp,
-                color = if (isDark) InkDimDark else InkDim,
+                color = colors.inkDim,
                 fontFamily = BodyFont
             )
         }
@@ -155,14 +157,14 @@ private fun LogRow(
                     text = prettyDate(entry.date),
                     fontFamily = MonoFont,
                     fontSize = 11.sp,
-                    color = if (isDark) InkFaintDark else InkFaint,
+                    color = colors.inkFaint,
                     letterSpacing = 0.5.sp
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subjectName,
                     fontSize = 16.sp,
-                    color = if (isDark) InkDark else Ink,
+                    color = colors.ink,
                     fontWeight = FontWeight.Medium,
                     fontFamily = BodyFont
                 )
@@ -188,7 +190,7 @@ private fun LogRow(
                     Icon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = "Edit mark",
-                        tint = if (isDark) InkFaintDark else InkFaint,
+                        tint = colors.inkFaint,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -197,7 +199,7 @@ private fun LogRow(
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = "Delete mark",
-                        tint = if (isDark) InkFaintDark else InkFaint,
+                        tint = colors.inkFaint,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -233,7 +235,7 @@ private fun MarkEditDialog(
                 Text(
                     prettyDate(entry.date),
                     fontSize = 12.sp,
-                    color = if (isDark) InkDimDark else InkDim
+                    color = colors.inkDim
                 )
                 listOf("present", "absent", "noclass").forEach { option ->
                     Row(

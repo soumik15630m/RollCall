@@ -55,14 +55,14 @@ fun SubjectScheduleScreen(viewModel: AttendanceViewModel, subjectId: String, onB
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                 contentDescription = null,
-                tint = if (isDark) InkDimDark else InkDim,
+                tint = colors.inkDim,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "Routine",
                 fontSize = 15.sp,
-                color = if (isDark) InkDimDark else InkDim,
+                color = colors.inkDim,
                 fontFamily = BodyFont
             )
         }
@@ -73,7 +73,7 @@ fun SubjectScheduleScreen(viewModel: AttendanceViewModel, subjectId: String, onB
                 onValueChange = { nameDraft = it },
                 singleLine = true,
                 textStyle = TextStyle(
-                    color = if (isDark) InkDark else Ink,
+                    color = colors.ink,
                     fontFamily = DisplayFont,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Medium
@@ -87,7 +87,7 @@ fun SubjectScheduleScreen(viewModel: AttendanceViewModel, subjectId: String, onB
             Text(
                 text = "Tap elsewhere when done",
                 fontSize = 12.sp,
-                color = if (isDark) InkFaintDark else InkFaint,
+                color = colors.inkFaint,
                 modifier = Modifier.clickable {
                     viewModel.renameSubject(subjectId, nameDraft); renaming = false
                 }.padding(bottom = 16.dp),
@@ -98,14 +98,14 @@ fun SubjectScheduleScreen(viewModel: AttendanceViewModel, subjectId: String, onB
                 text = state.subjectName(subjectId),
                 fontFamily = DisplayFont,
                 fontSize = 28.sp,
-                color = if (isDark) InkDark else Ink,
+                color = colors.ink,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.clickable { renaming = true }.padding(bottom = 4.dp)
             )
             Text(
                 text = "Tap name to rename \u00b7 tap cells to assign",
                 fontSize = 13.sp,
-                color = if (isDark) InkDimDark else InkDim,
+                color = colors.inkDim,
                 modifier = Modifier.padding(bottom = 24.dp),
                 fontFamily = BodyFont
             )
@@ -115,7 +115,7 @@ fun SubjectScheduleScreen(viewModel: AttendanceViewModel, subjectId: String, onB
             Text(
                 text = "Set a valid time range in Routine first.",
                 fontSize = 15.sp,
-                color = if (isDark) InkDimDark else InkDim,
+                color = colors.inkDim,
                 fontFamily = BodyFont
             )
         } else {
@@ -128,7 +128,7 @@ fun SubjectScheduleScreen(viewModel: AttendanceViewModel, subjectId: String, onB
                             Text(
                                 text = day.take(2),
                                 fontSize = 11.sp,
-                                color = if (isDark) InkFaintDark else InkFaint,
+                                color = colors.inkFaint,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -145,7 +145,7 @@ fun SubjectScheduleScreen(viewModel: AttendanceViewModel, subjectId: String, onB
                                 text = String.format(Locale.US, "%d:%02d", slot.startMinutes / 60, slot.startMinutes % 60),
                                 fontFamily = MonoFont,
                                 fontSize = 10.sp,
-                                color = if (isDark) InkFaintDark else InkFaint
+                                color = colors.inkFaint
                             )
                         }
                         DISPLAY_ORDER.forEach { day ->
@@ -168,13 +168,13 @@ fun SubjectScheduleScreen(viewModel: AttendanceViewModel, subjectId: String, onB
                                         .background(
                                             when {
                                                 isThis -> Sage.copy(alpha = 0.2f)
-                                                isOther -> if (isDark) CharcoalSoft else Stone
+                                                isOther -> colors.surfaceMuted
                                                 else -> Color.Transparent
                                             }
                                         )
                                         .border(
                                             width = 1.dp,
-                                            color = if (isThis) Sage else (if (isDark) CharcoalSoft else Stone),
+                                            color = if (isThis) Sage else (colors.surfaceMuted),
                                             shape = RoundedCornerShape(8.dp)
                                         )
                                         .clickable { viewModel.assignSlot(day, slot.index, subjectId) },
@@ -191,7 +191,7 @@ fun SubjectScheduleScreen(viewModel: AttendanceViewModel, subjectId: String, onB
                                         Text(
                                             text = state.subjectName(occupant).take(2).uppercase(),
                                             fontSize = 9.sp,
-                                            color = if (isDark) InkFaintDark else InkFaint,
+                                            color = colors.inkFaint,
                                             fontFamily = MonoFont,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -207,7 +207,7 @@ fun SubjectScheduleScreen(viewModel: AttendanceViewModel, subjectId: String, onB
             Text(
                 text = "Tapping a cell reassigned it to this subject.",
                 fontSize = 12.sp,
-                color = if (isDark) InkFaintDark else InkFaint,
+                color = colors.inkFaint,
                 lineHeight = 18.sp,
                 fontFamily = BodyFont
             )

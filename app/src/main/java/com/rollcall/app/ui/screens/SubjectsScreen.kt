@@ -141,7 +141,7 @@ private fun SubjectsList(
                                     Text(
                                         text = state.subjectName(sid),
                                         fontSize = 18.sp,
-                                        color = if (isDark) InkDark else Ink,
+                                        color = colors.ink,
                                         fontWeight = FontWeight.Medium,
                                         fontFamily = BodyFont,
                                         modifier = Modifier
@@ -156,7 +156,7 @@ private fun SubjectsList(
                                         modifier = Modifier
                                             .fillMaxWidth(0.7f)
                                             .height(4.dp)
-                                            .background(if (isDark) CharcoalSoft else Stone, RoundedCornerShape(2.dp))
+                                            .background(colors.surfaceMuted, RoundedCornerShape(2.dp))
                                     ) {
                                         Box(
                                             modifier = Modifier
@@ -177,14 +177,14 @@ private fun SubjectsList(
                                     Text(
                                         text = "${cd.attended}/${cd.conducted}",
                                         fontSize = 12.sp,
-                                        color = if (isDark) InkFaintDark else InkFaint,
+                                        color = colors.inkFaint,
                                         fontFamily = MonoFont
                                     )
                                 }
                                 Icon(
                                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     contentDescription = null,
-                                    tint = if (isDark) InkFaintDark else InkFaint,
+                                    tint = colors.inkFaint,
                                     modifier = Modifier.padding(start = 12.dp).size(20.dp)
                                 )
                             }

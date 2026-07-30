@@ -187,7 +187,7 @@ fun SettingsSheetContent(
             text = "Settings",
             fontFamily = DisplayFont,
             fontSize = 24.sp,
-            color = if (isDark) InkDark else Ink,
+            color = colors.ink,
             fontWeight = FontWeight.Medium
         )
 
@@ -206,13 +206,13 @@ fun SettingsSheetContent(
                 text = currentRouteLabel(currentRoute),
                 fontFamily = DisplayFont,
                 fontSize = 22.sp,
-                color = if (isDark) InkDark else Ink,
+                color = colors.ink,
                 fontWeight = FontWeight.Medium
             )
             Text(
                 text = currentRouteDescription(currentRoute),
                 fontSize = 13.sp,
-                color = if (isDark) InkDimDark else InkDim,
+                color = colors.inkDim,
                 fontFamily = BodyFont,
                 lineHeight = 18.sp,
                 modifier = Modifier.padding(top = 4.dp)
@@ -230,8 +230,8 @@ fun SettingsSheetContent(
                         enabled = false,
                         label = { Text(highlight, fontSize = 11.sp) },
                         colors = AssistChipDefaults.assistChipColors(
-                            disabledContainerColor = if (isDark) CharcoalSoft else Stone,
-                            disabledLabelColor = if (isDark) InkDark else Ink
+                            disabledContainerColor = colors.surfaceMuted,
+                            disabledLabelColor = colors.ink
                         )
                     )
                 }
@@ -313,7 +313,7 @@ fun SettingsSheetContent(
                 Text(
                     text = "This session is kept intentionally lean for now. The controls that matter live directly in the screen itself.",
                     fontSize = 13.sp,
-                    color = if (isDark) InkDimDark else InkDim,
+                    color = colors.inkDim,
                     fontFamily = BodyFont,
                     lineHeight = 18.sp,
                     modifier = Modifier.padding(top = 8.dp)
@@ -458,7 +458,7 @@ private fun HomeSessionCard(
         Text(
             text = "Tune the landing page to feel calmer or fuller.",
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
@@ -474,7 +474,7 @@ private fun HomeSessionCard(
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedTrackColor = Sage,
                     uncheckedThumbColor = if (isDark) InkDark else Oatmeal,
-                    uncheckedTrackColor = if (isDark) CharcoalSoft else Stone
+                    uncheckedTrackColor = colors.surfaceMuted
                 )
             )
         }
@@ -485,7 +485,7 @@ private fun HomeSessionCard(
                 "The full sanctuary snapshot stays visible for a richer overview."
             },
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 4.dp)
@@ -562,7 +562,7 @@ private fun TodaySessionCard(
         Text(
             text = "Tune the attendance lens for this session only.",
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
@@ -637,7 +637,7 @@ private fun TodaySessionCard(
             Text(
                 text = "No special dates marked yet.",
                 fontSize = 13.sp,
-                color = if (isDark) InkFaintDark else InkFaint,
+                color = colors.inkFaint,
                 fontFamily = BodyFont
             )
         } else {
@@ -649,7 +649,7 @@ private fun TodaySessionCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isDark) CharcoalSoft else Stone)
+                            .background(colors.surfaceMuted)
                             .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -657,7 +657,7 @@ private fun TodaySessionCard(
                                 text = prettyDate(date),
                                 fontFamily = MonoFont,
                                 fontSize = 12.sp,
-                                color = if (isDark) InkDark else Ink
+                                color = colors.ink
                             )
                             IconButton(
                                 onClick = {
@@ -669,7 +669,7 @@ private fun TodaySessionCard(
                                 Text(
                                     text = "×",
                                     fontSize = 16.sp,
-                                    color = if (isDark) InkFaintDark else InkFaint
+                                    color = colors.inkFaint
                                 )
                             }
                         }
@@ -702,7 +702,7 @@ private fun TaskSessionCard(
         Text(
             text = "Only task-board controls that affect how this session behaves.",
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
@@ -772,7 +772,7 @@ private fun TaskSessionCard(
                 "A balanced spacing keeps the board readable without feeling crowded."
             },
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 4.dp)
@@ -810,7 +810,7 @@ private fun FocusSessionCard(
         Text(
             text = "Tune the timer and ambience for deep work.",
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
@@ -865,7 +865,7 @@ private fun FocusSessionCard(
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedTrackColor = Sage,
                     uncheckedThumbColor = if (isDark) InkDark else Oatmeal,
-                    uncheckedTrackColor = if (isDark) CharcoalSoft else Stone
+                    uncheckedTrackColor = colors.surfaceMuted
                 )
             )
         }
@@ -876,7 +876,7 @@ private fun FocusSessionCard(
                 "A cleaner canvas removes background assets for a more minimal focus space."
             },
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 4.dp)
@@ -899,8 +899,8 @@ private fun FocusSessionCard(
                         enabled = false,
                         label = { Text("${preset.name} · ${preset.durationMinutes}m", fontSize = 11.sp) },
                         colors = AssistChipDefaults.assistChipColors(
-                            disabledContainerColor = if (isDark) CharcoalSoft else Stone,
-                            disabledLabelColor = if (isDark) InkDark else Ink
+                            disabledContainerColor = colors.surfaceMuted,
+                            disabledLabelColor = colors.ink
                         )
                     )
                 }
@@ -930,7 +930,7 @@ private fun RitualsSessionCard(
         Text(
             text = "Decide whether completed habits stay in the ritual board.",
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
@@ -946,7 +946,7 @@ private fun RitualsSessionCard(
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedTrackColor = Sage,
                     uncheckedThumbColor = if (isDark) InkDark else Oatmeal,
-                    uncheckedTrackColor = if (isDark) CharcoalSoft else Stone
+                    uncheckedTrackColor = colors.surfaceMuted
                 )
             )
         }
@@ -957,7 +957,7 @@ private fun RitualsSessionCard(
                 "The board stays focused on active habits only."
             },
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 4.dp)
@@ -1004,7 +1004,7 @@ private fun CalendarSessionCard(
         Text(
             text = "Trim the month view down when you want a cleaner calendar read.",
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
@@ -1020,7 +1020,7 @@ private fun CalendarSessionCard(
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedTrackColor = Sage,
                     uncheckedThumbColor = if (isDark) InkDark else Oatmeal,
-                    uncheckedTrackColor = if (isDark) CharcoalSoft else Stone
+                    uncheckedTrackColor = colors.surfaceMuted
                 )
             )
         }
@@ -1031,7 +1031,7 @@ private fun CalendarSessionCard(
                 "Legend chips remain visible below the month grid."
             },
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 4.dp)
@@ -1049,7 +1049,7 @@ private fun CalendarSessionCard(
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedTrackColor = Sage,
                     uncheckedThumbColor = if (isDark) InkDark else Oatmeal,
-                    uncheckedTrackColor = if (isDark) CharcoalSoft else Stone
+                    uncheckedTrackColor = colors.surfaceMuted
                 )
             )
         }
@@ -1060,7 +1060,7 @@ private fun CalendarSessionCard(
                 "The calendar keeps its roomier spacing."
             },
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 4.dp)
@@ -1089,7 +1089,7 @@ private fun SanctuarySessionCard(
         Text(
             text = "Choose how much of the journal wall and logs should be shown.",
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
@@ -1105,7 +1105,7 @@ private fun SanctuarySessionCard(
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedTrackColor = Sage,
                     uncheckedThumbColor = if (isDark) InkDark else Oatmeal,
-                    uncheckedTrackColor = if (isDark) CharcoalSoft else Stone
+                    uncheckedTrackColor = colors.surfaceMuted
                 )
             )
         }
@@ -1116,7 +1116,7 @@ private fun SanctuarySessionCard(
                 "Logs stay visible for a fuller ecosystem view."
             },
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 4.dp)
@@ -1174,7 +1174,7 @@ private fun SettingRow(label: String, onClick: (() -> Unit)? = null, content: @C
         Text(
             text = label,
             fontSize = 15.sp,
-            color = if (isDark) InkDark else Ink,
+            color = colors.ink,
             fontFamily = BodyFont
         )
         content()
@@ -1184,7 +1184,7 @@ private fun SettingRow(label: String, onClick: (() -> Unit)? = null, content: @C
 @Composable
 private fun DividerSoft() {
     val isDark = isSystemInDarkTheme()
-    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(if (isDark) CharcoalSoft else Stone))
+    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.surfaceMuted))
 }
 
 @Composable
@@ -1200,7 +1200,7 @@ private fun TargetInput(value: Int, onChange: (Int) -> Unit) {
                 filtered.toIntOrNull()?.let { onChange(it.coerceIn(0, 100)) }
             },
             textStyle = TextStyle(
-                color = if (isDark) InkDark else Ink,
+                color = colors.ink,
                 fontFamily = MonoFont,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
@@ -1215,7 +1215,7 @@ private fun TargetInput(value: Int, onChange: (Int) -> Unit) {
             text = " %",
             fontFamily = MonoFont,
             fontSize = 16.sp,
-            color = if (isDark) InkDark else Ink
+            color = colors.ink
         )
     }
 }
@@ -1286,14 +1286,14 @@ private fun WidgetInfoRow(name: String, desc: String) {
         Text(
             text = name,
             fontSize = 15.sp,
-            color = if (isDark) InkDark else Ink,
+            color = colors.ink,
             fontWeight = FontWeight.SemiBold,
             fontFamily = BodyFont
         )
         Text(
             text = desc,
             fontSize = 13.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             modifier = Modifier.padding(top = 4.dp),
             lineHeight = 18.sp,
             fontFamily = BodyFont
@@ -1308,7 +1308,7 @@ private fun OutlinedActionButton(text: String, modifier: Modifier = Modifier, on
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .border(1.dp, if (isDark) CharcoalSoft else Stone, RoundedCornerShape(12.dp))
+            .border(1.dp, colors.surfaceMuted, RoundedCornerShape(12.dp))
             .clickable {
                 SanctuaryHaptics.tick(haptic)
                 onClick()
@@ -1319,7 +1319,7 @@ private fun OutlinedActionButton(text: String, modifier: Modifier = Modifier, on
         Text(
             text = text,
             fontSize = 14.sp,
-            color = if (isDark) InkDark else Ink,
+            color = colors.ink,
             textAlign = TextAlign.Center,
             fontFamily = BodyFont,
             fontWeight = FontWeight.Medium

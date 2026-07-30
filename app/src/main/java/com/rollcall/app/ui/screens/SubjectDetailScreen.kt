@@ -80,14 +80,14 @@ fun SubjectDetailScreen(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                 contentDescription = null,
-                tint = if (isDark) InkDimDark else InkDim,
+                tint = colors.inkDim,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.subjects_title),
                 fontSize = 15.sp,
-                color = if (isDark) InkDimDark else InkDim,
+                color = colors.inkDim,
                 fontFamily = BodyFont
             )
         }
@@ -97,7 +97,7 @@ fun SubjectDetailScreen(
                 text = state.subjectName(subjectId),
                 fontFamily = DisplayFont,
                 fontSize = 32.sp,
-                color = if (isDark) InkDark else Ink,
+                color = colors.ink,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.sharedElement(
                     rememberSharedContentState(key = "subject-name-$subjectId"),
@@ -120,7 +120,7 @@ fun SubjectDetailScreen(
             Text(
                 text = "  ${cd.attended} / ${cd.conducted} attended",
                 fontSize = 15.sp,
-                color = if (isDark) InkFaintDark else InkFaint,
+                color = colors.inkFaint,
                 modifier = Modifier.padding(bottom = 8.dp),
                 fontFamily = BodyFont
             )
@@ -130,7 +130,7 @@ fun SubjectDetailScreen(
             Text(
                 text = planHeadline(plan, state.settings.target),
                 fontSize = 15.sp,
-                color = if (isDark) InkDark else Ink,
+                color = colors.ink,
                 lineHeight = 22.sp,
                 fontFamily = BodyFont
             )
@@ -162,7 +162,7 @@ fun SubjectDetailScreen(
             Text(
                 text = "If you skip ${scenario.skippedClasses} class${if (scenario.skippedClasses == 1) "" else "es"}, you land at ${"%.1f".format(scenario.projectedPct)}% and would need ${scenario.neededToRecover} straight present${if (scenario.neededToRecover == 1) "" else "s"} to recover.",
                 fontSize = 14.sp,
-                color = if (isDark) InkDark else Ink,
+                color = colors.ink,
                 lineHeight = 21.sp,
                 fontFamily = BodyFont
             )
@@ -170,7 +170,7 @@ fun SubjectDetailScreen(
             Text(
                 text = "Safe skip today: ${scenario.maxFutureSkips} | Risk: ${attendanceRiskLabel(scenario.projectedPct, state.settings.target)}",
                 fontSize = 12.sp,
-                color = if (isDark) InkFaintDark else InkFaint,
+                color = colors.inkFaint,
                 fontFamily = MonoFont
             )
         }
@@ -202,7 +202,7 @@ fun SubjectDetailScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                         contentDescription = "Previous Month",
-                        tint = if (isDark) InkDimDark else InkDim,
+                        tint = colors.inkDim,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -210,7 +210,7 @@ fun SubjectDetailScreen(
                     text = "${MONTHS[viewDate.monthValue - 1]} ${viewDate.year}",
                     fontFamily = DisplayFont,
                     fontSize = 18.sp,
-                    color = if (isDark) InkDark else Ink,
+                    color = colors.ink,
                     fontWeight = FontWeight.Medium
                 )
                 Box(modifier = Modifier.clickable {
@@ -220,7 +220,7 @@ fun SubjectDetailScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = "Next Month",
-                        tint = if (isDark) InkDimDark else InkDim,
+                        tint = colors.inkDim,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -231,7 +231,7 @@ fun SubjectDetailScreen(
                         Text(
                             text = l,
                             fontSize = 11.sp,
-                            color = if (isDark) InkFaintDark else InkFaint,
+                            color = colors.inkFaint,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -291,13 +291,13 @@ private fun EfficiencyScoreSection(viewModel: AttendanceViewModel, subjectId: St
                     Text(
                         text = "Actual vs. Estimated",
                         fontSize = 14.sp,
-                        color = if (isDark) InkDark else Ink,
+                        color = colors.ink,
                         fontFamily = BodyFont
                     )
                     Text(
                         text = "${totalActual}m spent / ${totalEstimated}m planned",
                         fontSize = 12.sp,
-                        color = if (isDark) InkFaintDark else InkFaint,
+                        color = colors.inkFaint,
                         fontFamily = MonoFont
                     )
                 }
@@ -353,7 +353,7 @@ private fun SubjectTasksSection(viewModel: AttendanceViewModel, subjectId: Strin
             Text(
                 text = "No tasks specific to this course yet.",
                 fontSize = 14.sp,
-                color = if (isDark) InkFaintDark else InkFaint,
+                color = colors.inkFaint,
                 fontFamily = BodyFont,
                 modifier = Modifier.padding(vertical = 12.dp)
             )
@@ -403,7 +403,7 @@ private fun SubjectTaskItem(task: com.rollcall.app.model.Task, onToggle: (Boolea
                 androidx.compose.material3.Icon(
                     imageVector = if (task.isCompleted) androidx.compose.material.icons.Icons.Default.CheckCircle else androidx.compose.material.icons.Icons.Outlined.Circle,
                     contentDescription = "Toggle completion",
-                    tint = if (task.isCompleted) Sage else (if (isDark) InkFaintDark else InkFaint),
+                    tint = if (task.isCompleted) Sage else (colors.inkFaint),
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -411,7 +411,7 @@ private fun SubjectTaskItem(task: com.rollcall.app.model.Task, onToggle: (Boolea
             Text(
                 text = task.title,
                 fontSize = 15.sp,
-                color = if (isDark) InkDark else Ink,
+                color = colors.ink,
                 fontWeight = FontWeight.Medium,
                 fontFamily = BodyFont,
                 style = androidx.compose.ui.text.TextStyle(
@@ -444,7 +444,7 @@ private fun BreakdownItem(label: String, value: Int, color: androidx.compose.ui.
         Text(
             text = label,
             fontSize = 10.sp,
-            color = if (isDark) InkFaintDark else InkFaint,
+            color = colors.inkFaint,
             modifier = Modifier.padding(top = 4.dp),
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.5.sp
@@ -488,7 +488,7 @@ private fun SubjectMiniGrid(state: com.rollcall.app.model.AppState, subjectId: S
                 mod = if (status == SubjectDayStatus.HOLIDAY) {
                     mod.dashedBorder(Sand, 10.dp)
                 } else {
-                    mod.border(1.dp, if (isDark) CharcoalSoft else Stone, shape)
+                    mod.border(1.dp, colors.surfaceMuted, shape)
                 }
 
                 Box(modifier = mod, contentAlignment = Alignment.Center) {

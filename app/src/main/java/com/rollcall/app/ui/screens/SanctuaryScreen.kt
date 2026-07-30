@@ -89,7 +89,7 @@ fun SanctuaryScreen(
                                 else -> "Subjects lead with the rest of the ecosystem behind them."
                             },
                             fontSize = 14.sp,
-                            color = if (isDark) InkDark else Ink,
+                            color = colors.ink,
                             fontFamily = BodyFont,
                             lineHeight = 20.sp
                         )
@@ -101,8 +101,8 @@ fun SanctuaryScreen(
                                     enabled = false,
                                     label = { Text(label, fontSize = 11.sp) },
                                     colors = AssistChipDefaults.assistChipColors(
-                                        disabledContainerColor = if (isDark) CharcoalSoft else Stone,
-                                        disabledLabelColor = if (isDark) InkDark else Ink
+                                        disabledContainerColor = colors.surfaceMuted,
+                                        disabledLabelColor = colors.ink
                                     )
                                 )
                             }
@@ -147,8 +147,8 @@ fun SanctuaryScreen(
                                     enabled = false,
                                     label = { Text(chip, fontSize = 11.sp) },
                                     colors = AssistChipDefaults.assistChipColors(
-                                        disabledContainerColor = if (isDark) CharcoalSoft else Stone,
-                                        disabledLabelColor = if (isDark) InkDark else Ink
+                                        disabledContainerColor = colors.surfaceMuted,
+                                        disabledLabelColor = colors.ink
                                     )
                                 )
                             }
@@ -162,7 +162,7 @@ fun SanctuaryScreen(
                                 else -> "The ecosystem is still gathering momentum."
                             },
                             fontSize = 13.sp,
-                            color = if (isDark) InkDimDark else InkDim,
+                            color = colors.inkDim,
                             fontFamily = BodyFont,
                             lineHeight = 18.sp
                         )
@@ -190,7 +190,7 @@ fun SanctuaryScreen(
                                             Text(
                                                 text = event.title,
                                                 fontSize = 14.sp,
-                                                color = if (isDark) InkDark else Ink,
+                                                color = colors.ink,
                                                 fontWeight = FontWeight.Medium
                                             )
                                             if (event.detail.isNotBlank()) {
@@ -198,7 +198,7 @@ fun SanctuaryScreen(
                                                 Text(
                                                     text = event.detail,
                                                     fontSize = 12.sp,
-                                                    color = if (isDark) InkFaintDark else InkFaint
+                                                    color = colors.inkFaint
                                                 )
                                             }
                                         }

@@ -1,5 +1,7 @@
 package com.rollcall.app.ui.screens
 
+import com.rollcall.app.ui.theme.colors
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.core.EaseInOutSine
@@ -323,7 +325,7 @@ fun TasksScreen(
                     Text(
                         text = "Sort:",
                         fontSize = 11.sp,
-                        color = if (isDark) InkFaintDark else InkFaint,
+                        color = colors.inkFaint,
                         modifier = Modifier.align(Alignment.CenterVertically)
                     )
                     enumValues<TaskSortMode>().forEach { mode ->
@@ -508,7 +510,7 @@ private fun FilterPill(label: String, active: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (active) Sage else if (isDark) CharcoalSoft else Stone)
+            .background(if (active) Sage else colors.surfaceMuted)
             .clickable {
                 SanctuaryHaptics.tick(haptic)
                 onClick()
@@ -518,7 +520,7 @@ private fun FilterPill(label: String, active: Boolean, onClick: () -> Unit) {
         Text(
             text = label,
             fontSize = 12.sp,
-            color = if (active) Oatmeal else if (isDark) InkDark else Ink,
+            color = if (active) Oatmeal else colors.ink,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
         )
     }
@@ -624,7 +626,7 @@ private fun TaskItem(
                     Icon(
                         imageVector = if (task.isCompleted) Icons.Default.CheckCircle else Icons.Outlined.Circle,
                         contentDescription = "Toggle completion",
-                        tint = if (task.isCompleted) Sage else if (isDark) InkFaintDark else InkFaint,
+                        tint = if (task.isCompleted) Sage else colors.inkFaint,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -633,7 +635,7 @@ private fun TaskItem(
                     Text(
                         text = task.title,
                         fontSize = 16.sp,
-                        color = if (isDark) InkDark else Ink,
+                        color = colors.ink,
                         fontWeight = FontWeight.Medium,
                         fontFamily = BodyFont,
                         modifier = Modifier.inkStrike(task.isCompleted, Sage)
@@ -641,7 +643,7 @@ private fun TaskItem(
                     Text(
                         text = subjectName,
                         fontSize = 12.sp,
-                        color = if (isDark) InkFaintDark else InkFaint,
+                        color = colors.inkFaint,
                         fontFamily = MonoFont
                     )
                     if (task.estimatedMinutes > 0 || task.recurrenceInterval != "none") {
@@ -654,7 +656,7 @@ private fun TaskItem(
                                 }
                             },
                             fontSize = 11.sp,
-                            color = if (isDark) InkDimDark else InkDim,
+                            color = colors.inkDim,
                             fontFamily = MonoFont
                         )
                     }
@@ -679,7 +681,7 @@ private fun TaskItem(
                     Icon(
                         imageVector = if (subtasksExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                         contentDescription = if (subtasksExpanded) "Hide subtasks" else "Show subtasks",
-                        tint = if (isDark) InkFaintDark else InkFaint
+                        tint = colors.inkFaint
                     )
                 }
             }
@@ -693,7 +695,7 @@ private fun TaskItem(
                         .padding(top = sectionGap)
                         .height(2.dp),
                     color = Sage,
-                    trackColor = if (isDark) CharcoalSoft else Stone
+                    trackColor = colors.surfaceMuted
                 )
             }
 
@@ -716,7 +718,7 @@ private fun TaskItem(
                             text = subtask.title,
                             modifier = Modifier.weight(1f),
                             fontSize = 13.sp,
-                            color = if (isDark) InkDark else Ink
+                            color = colors.ink
                         )
                         IconButton(onClick = {
                             SanctuaryHaptics.cost(haptic)
@@ -725,7 +727,7 @@ private fun TaskItem(
                             Icon(
                                 imageVector = Icons.Default.DeleteOutline,
                                 contentDescription = "Delete subtask",
-                                tint = if (isDark) InkFaintDark else InkFaint
+                                tint = colors.inkFaint
                             )
                         }
                     }
@@ -1041,7 +1043,7 @@ private fun TaskDetailSheet(
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(task.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (isDark) InkDark else Ink)
+            Text(task.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = colors.ink)
             Text(subjectName, fontSize = 12.sp, color = Sage, fontFamily = MonoFont)
             Text(
                 text = buildString {
@@ -1050,12 +1052,12 @@ private fun TaskDetailSheet(
                     if (task.dueTime.isNotBlank()) append(" • ${task.dueTime}")
                 },
                 fontSize = 13.sp,
-                color = if (isDark) InkDimDark else InkDim
+                color = colors.inkDim
             )
             Text(
                 text = "Priority ${task.priority} • ${task.estimatedMinutes}m • ${task.recurrenceInterval}",
                 fontSize = 12.sp,
-                color = if (isDark) InkDimDark else InkDim
+                color = colors.inkDim
             )
 
             if (task.subtasks.isNotEmpty()) {
@@ -1068,7 +1070,7 @@ private fun TaskDetailSheet(
                 Text(
                     text = "$completed of ${task.subtasks.size} subtasks done",
                     fontSize = 11.sp,
-                    color = if (isDark) InkFaintDark else InkFaint
+                    color = colors.inkFaint
                 )
             }
 

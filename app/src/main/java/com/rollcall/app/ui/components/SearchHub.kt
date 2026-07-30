@@ -114,7 +114,7 @@ fun SearchHub(
                     value = query,
                     onValueChange = { query = it },
                     textStyle = TextStyle(
-                        color = if (isDark) InkDark else Ink,
+                        color = colors.ink,
                         fontSize = 18.sp,
                         fontFamily = BodyFont
                     ),
@@ -122,7 +122,7 @@ fun SearchHub(
                     modifier = Modifier.fillMaxWidth(),
                     decorationBox = { inner ->
                         if (query.isEmpty()) {
-                            Text("Quick command (e.g. 'tasks')", color = if (isDark) InkFaintDark else InkFaint, fontSize = 18.sp)
+                            Text("Quick command (e.g. 'tasks')", color = colors.inkFaint, fontSize = 18.sp)
                         }
                         inner()
                     }
@@ -144,7 +144,7 @@ fun SearchHub(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(cmd.first.uppercase(), fontWeight = FontWeight.Bold, color = Sage, letterSpacing = 1.sp, fontSize = 12.sp)
-                            Text(cmd.second, fontSize = 12.sp, color = if (isDark) InkDimDark else InkDim)
+                            Text(cmd.second, fontSize = 12.sp, color = colors.inkDim)
                         }
                     }
                 }

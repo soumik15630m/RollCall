@@ -56,14 +56,14 @@ fun RoutineScreen(viewModel: AttendanceViewModel, onBack: () -> Unit, onOpenSubj
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                 contentDescription = null,
-                tint = if (isDark) InkDimDark else InkDim,
+                tint = colors.inkDim,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "Settings",
                 fontSize = 15.sp,
-                color = if (isDark) InkDimDark else InkDim,
+                color = colors.inkDim,
                 fontFamily = BodyFont
             )
         }
@@ -72,7 +72,7 @@ fun RoutineScreen(viewModel: AttendanceViewModel, onBack: () -> Unit, onOpenSubj
             text = "Weekly routine",
             fontFamily = DisplayFont,
             fontSize = 28.sp,
-            color = if (isDark) InkDark else Ink,
+            color = colors.ink,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(bottom = 24.dp)
         )
@@ -99,7 +99,7 @@ fun RoutineScreen(viewModel: AttendanceViewModel, onBack: () -> Unit, onOpenSubj
                 Text(
                     text = "to",
                     fontSize = 14.sp,
-                    color = if (isDark) InkFaintDark else InkFaint,
+                    color = colors.inkFaint,
                     fontFamily = BodyFont
                 )
                 TimeStepper(
@@ -123,14 +123,14 @@ fun RoutineScreen(viewModel: AttendanceViewModel, onBack: () -> Unit, onOpenSubj
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (active) MaterialTheme.colorScheme.primary else (if (isDark) CharcoalSoft else Stone))
+                            .background(if (active) MaterialTheme.colorScheme.primary else (colors.surfaceMuted))
                             .clickable { viewModel.updateTimeGrid(state.settings.dayStart, state.settings.dayEnd, mins) }
                             .padding(horizontal = 16.dp, vertical = 10.dp)
                     ) {
                         Text(
                             text = "${mins}m",
                             fontSize = 13.sp,
-                            color = if (active) MaterialTheme.colorScheme.onPrimary else (if (isDark) InkDark else Ink),
+                            color = if (active) MaterialTheme.colorScheme.onPrimary else (colors.ink),
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             fontFamily = MonoFont
                         )
@@ -141,7 +141,7 @@ fun RoutineScreen(viewModel: AttendanceViewModel, onBack: () -> Unit, onOpenSubj
             Text(
                 text = "${slots.size} classes a day \u00b7 changing this resets assignments.",
                 fontSize = 12.sp,
-                color = if (isDark) InkFaintDark else InkFaint,
+                color = colors.inkFaint,
                 lineHeight = 18.sp,
                 fontFamily = BodyFont
             )
@@ -160,7 +160,7 @@ fun RoutineScreen(viewModel: AttendanceViewModel, onBack: () -> Unit, onOpenSubj
         Text(
             text = "Add a subject, then tap to assign its timetable.",
             fontSize = 14.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             modifier = Modifier.padding(bottom = 16.dp),
             fontFamily = BodyFont
         )
@@ -183,14 +183,14 @@ fun RoutineScreen(viewModel: AttendanceViewModel, onBack: () -> Unit, onOpenSubj
                             Text(
                                 text = subject.name,
                                 fontSize = 17.sp,
-                                color = if (isDark) InkDark else Ink,
+                                color = colors.ink,
                                 fontWeight = FontWeight.Medium,
                                 fontFamily = BodyFont
                             )
                             Text(
                                 text = if (count == 0) "Not scheduled" else "$count class${if (count == 1) "" else "es"} a week",
                                 fontSize = 12.sp,
-                                color = if (isDark) InkFaintDark else InkFaint,
+                                color = colors.inkFaint,
                                 modifier = Modifier.padding(top = 2.dp),
                                 fontFamily = BodyFont
                             )
@@ -199,7 +199,7 @@ fun RoutineScreen(viewModel: AttendanceViewModel, onBack: () -> Unit, onOpenSubj
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = null,
-                                tint = if (isDark) InkFaintDark else InkFaint,
+                                tint = colors.inkFaint,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
@@ -208,12 +208,12 @@ fun RoutineScreen(viewModel: AttendanceViewModel, onBack: () -> Unit, onOpenSubj
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(CircleShape)
-                                    .background(if (isDark) CharcoalSoft else Stone)
+                                    .background(colors.surfaceMuted)
                             ) {
                                 Text(
                                     text = "\u00d7",
                                     fontSize = 18.sp,
-                                    color = if (isDark) InkFaintDark else InkFaint
+                                    color = colors.inkFaint
                                 )
                             }
                         }
@@ -233,7 +233,7 @@ fun RoutineScreen(viewModel: AttendanceViewModel, onBack: () -> Unit, onOpenSubj
                     onValueChange = { newSubjectName = it },
                     singleLine = true,
                     textStyle = TextStyle(
-                        color = if (isDark) InkDark else Ink,
+                        color = colors.ink,
                         fontSize = 16.sp,
                         fontFamily = BodyFont
                     ),
@@ -241,13 +241,13 @@ fun RoutineScreen(viewModel: AttendanceViewModel, onBack: () -> Unit, onOpenSubj
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(if (isDark) CharcoalSoft else Stone)
+                        .background(colors.surfaceMuted)
                         .padding(horizontal = 18.dp, vertical = 14.dp),
                     decorationBox = { inner ->
                         Box {
                             if (newSubjectName.isEmpty()) Text(
                                 text = "New subject name",
-                                color = if (isDark) InkFaintDark else InkFaint,
+                                color = colors.inkFaint,
                                 fontSize = 16.sp,
                                 fontFamily = BodyFont
                             )
@@ -288,7 +288,7 @@ private fun TimeStepper(label: String, onMinus: () -> Unit, onPlus: () -> Unit) 
             text = label,
             fontFamily = MonoFont,
             fontSize = 16.sp,
-            color = if (isDark) InkDark else Ink,
+            color = colors.ink,
             fontWeight = FontWeight.Bold
         )
         StepperButton("+", onPlus)
@@ -302,14 +302,14 @@ private fun StepperButton(symbol: String, onClick: () -> Unit) {
         modifier = Modifier
             .size(36.dp)
             .clip(CircleShape)
-            .background(if (isDark) CharcoalSoft else Stone)
+            .background(colors.surfaceMuted)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = symbol,
             fontSize = 18.sp,
-            color = if (isDark) InkDark else Ink,
+            color = colors.ink,
             fontWeight = FontWeight.Medium
         )
     }

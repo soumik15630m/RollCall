@@ -249,7 +249,7 @@ private fun RitualItem(ritual: Ritual, viewModel: AttendanceViewModel, onMark: (
                         .align(Alignment.TopEnd)
                         .offset(x = 8.dp, y = (-8).dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (isDark) CharcoalSoft else Stone)
+                        .background(colors.surfaceMuted)
                         .then(if (ritual.currentStreak > 12) Modifier.academicShimmer { shimmerOffset.value } else Modifier)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
@@ -299,7 +299,7 @@ private fun RitualItem(ritual: Ritual, viewModel: AttendanceViewModel, onMark: (
                 Box(
                     modifier = Modifier
                         .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(if (ritual.isDone) Sage.copy(alpha = 0.2f) else (if (isDark) CharcoalSoft else Stone)),
+                        .background(if (ritual.isDone) Sage.copy(alpha = 0.2f) else (colors.surfaceMuted)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -311,7 +311,7 @@ private fun RitualItem(ritual: Ritual, viewModel: AttendanceViewModel, onMark: (
                 Text(
                     text = ritual.name,
                     fontSize = 16.sp,
-                    color = if (isDark) InkDark else Ink,
+                    color = colors.ink,
                     fontWeight = FontWeight.Medium,
                     fontFamily = BodyFont
                 )
@@ -390,7 +390,7 @@ private fun RitualProgressCard(
         Text(
             text = ritual.goalText.ifBlank { "Keep the streak alive with a steady local habit." },
             fontSize = 14.sp,
-            color = if (isDark) InkDark else Ink,
+            color = colors.ink,
             lineHeight = 20.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -398,13 +398,13 @@ private fun RitualProgressCard(
             text = "Current streak ${ritual.currentStreak} · Best ${ritual.bestStreak} · Shields ${ritual.streakShields}",
             fontSize = 12.sp,
             fontFamily = MonoFont,
-            color = if (isDark) InkFaintDark else InkFaint
+            color = colors.inkFaint
         )
         Text(
             text = "Cadence: ${ritual.cadence.replaceFirstChar { it.uppercase() }}${if (ritual.reminderMinuteOfDay >= 0) " · Reminder ${formatReminderTime(ritual.reminderMinuteOfDay)}" else ""}",
             fontSize = 12.sp,
             fontFamily = MonoFont,
-            color = if (isDark) InkFaintDark else InkFaint,
+            color = colors.inkFaint,
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
         )
 
@@ -413,7 +413,7 @@ private fun RitualProgressCard(
                 Text(
                     text = listOf("M", "T", "W", "T", "F", "S", "S")[idx],
                     fontSize = if (density == "Compact") 9.sp else 10.sp,
-                    color = if (isDark) InkFaintDark else InkFaint,
+                    color = colors.inkFaint,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -434,7 +434,7 @@ private fun RitualProgressCard(
                                     when {
                                         marked -> Sage.copy(alpha = 0.28f)
                                         dateKey == today -> Sage.copy(alpha = 0.10f)
-                                        else -> if (isDark) CharcoalSoft else Stone
+                                        else -> colors.surfaceMuted
                                     }
                                 ),
                             contentAlignment = Alignment.Center
@@ -442,7 +442,7 @@ private fun RitualProgressCard(
                             Text(
                                 text = date.dayOfMonth.toString(),
                                 fontSize = if (density == "Compact") 9.sp else 10.sp,
-                                color = if (marked) Sage else if (isDark) InkDark else Ink
+                                color = if (marked) Sage else colors.ink
                             )
                         }
                     }
@@ -454,7 +454,7 @@ private fun RitualProgressCard(
         Text(
             text = "This month: $successCount check-ins",
             fontSize = 12.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = MonoFont
         )
     }

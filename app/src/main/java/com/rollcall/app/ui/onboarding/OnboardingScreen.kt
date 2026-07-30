@@ -115,7 +115,7 @@ fun OnboardingScreen(onComplete: (String, Int) -> Unit) {
                         text = page.title,
                         fontFamily = DisplayFont,
                         fontSize = 32.sp,
-                        color = if (isDark) InkDark else Ink,
+                        color = colors.ink,
                         textAlign = TextAlign.Center,
                         fontWeight = FontWeight.Medium
                     )
@@ -126,7 +126,7 @@ fun OnboardingScreen(onComplete: (String, Int) -> Unit) {
                         text = page.description,
                         fontFamily = BodyFont,
                         fontSize = 16.sp,
-                        color = if (isDark) InkDimDark else InkDim,
+                        color = colors.inkDim,
                         textAlign = TextAlign.Center,
                         lineHeight = 24.sp
                     )
@@ -148,7 +148,7 @@ fun OnboardingScreen(onComplete: (String, Int) -> Unit) {
                             modifier = Modifier
                                 .size(if (active) 12.dp else 8.dp)
                                 .clip(CircleShape)
-                                .background(if (active) MaterialTheme.colorScheme.primary else (if (isDark) InkFaintDark else InkFaint))
+                                .background(if (active) MaterialTheme.colorScheme.primary else (colors.inkFaint))
                         )
                     }
                 }

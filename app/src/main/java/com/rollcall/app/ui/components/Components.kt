@@ -216,7 +216,7 @@ fun SanctuaryHeader(
                         text = title,
                         fontFamily = DisplayFont,
                         fontSize = 26.sp,
-                        color = if (isDark) InkDark else Ink,
+                        color = colors.ink,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.sharedElement(
                             rememberSharedContentState(key = "main-session-header-title"),
@@ -227,7 +227,7 @@ fun SanctuaryHeader(
                         text = subtitle.uppercase(),
                         fontSize = 10.sp,
                         letterSpacing = 1.5.sp,
-                        color = if (isDark) InkFaintDark else InkFaint,
+                        color = colors.inkFaint,
                         modifier = Modifier
                             .padding(top = 4.dp)
                             .sharedElement(
@@ -248,14 +248,14 @@ fun SanctuaryHeader(
                     text = title,
                     fontFamily = DisplayFont,
                     fontSize = 26.sp,
-                    color = if (isDark) InkDark else Ink,
+                    color = colors.ink,
                     fontWeight = FontWeight.Medium
                 )
                 Text(
                     text = subtitle.uppercase(),
                     fontSize = 10.sp,
                     letterSpacing = 1.5.sp,
-                    color = if (isDark) InkFaintDark else InkFaint,
+                    color = colors.inkFaint,
                     modifier = Modifier.padding(top = 4.dp),
                     fontWeight = FontWeight.Bold
                 )
@@ -285,7 +285,7 @@ fun SanctuaryHeader(
                     Icon(
                         imageVector = Icons.Default.CalendarMonth,
                         contentDescription = "Open Calendar",
-                        tint = if (isDark) InkDimDark else InkDim
+                        tint = colors.inkDim
                     )
                 }
             }
@@ -295,7 +295,7 @@ fun SanctuaryHeader(
                     Icon(
                         imageVector = Icons.Default.Settings,
                         contentDescription = "Open Settings",
-                        tint = if (isDark) InkDimDark else InkDim
+                        tint = colors.inkDim
                     )
                 }
             }
@@ -356,7 +356,7 @@ fun PanControl(status: String, onSet: (String) -> Unit) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (isDark) CharcoalSoft else Stone.copy(alpha = 0.5f))
+            .background(colors.surfaceMuted.copy(alpha = 0.5f))
             .padding(4.dp)
             .semantics {
                 contentDescription = "Attendance marking: currently $status"
@@ -404,7 +404,7 @@ private fun PanSegment(
 ) {
     val isDark = isSystemInDarkTheme()
     val bgColor = if (active) activeColor.copy(alpha = 0.15f) else Color.Transparent
-    val contentColor = if (active) activeColor else (if (isDark) InkFaintDark else InkFaint)
+    val contentColor = if (active) activeColor else (colors.inkFaint)
 
     Box(
         modifier = Modifier
@@ -455,7 +455,7 @@ fun GhostButton(text: String, active: Boolean = false, onClick: () -> Unit) {
     ) {
         Text(
             text = text,
-            color = if (active) MaterialTheme.colorScheme.primary else (if (isDark) InkDimDark else InkDim),
+            color = if (active) MaterialTheme.colorScheme.primary else (colors.inkDim),
             fontSize = 12.sp,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
         )
@@ -478,7 +478,7 @@ fun DayChip(label: String, active: Boolean, onClick: () -> Unit) {
                 scaleY = scale
             }
             .clip(RoundedCornerShape(12.dp))
-            .background(if (active) MaterialTheme.colorScheme.primary else (if (isDark) CharcoalSoft else Stone))
+            .background(if (active) MaterialTheme.colorScheme.primary else (colors.surfaceMuted))
             .clickable(interactionSource = interactionSource, indication = null) {
                 SanctuaryHaptics.tick(haptic)
                 onClick()
@@ -488,7 +488,7 @@ fun DayChip(label: String, active: Boolean, onClick: () -> Unit) {
         Text(
             text = label,
             fontSize = 12.sp,
-            color = if (active) MaterialTheme.colorScheme.onPrimary else (if (isDark) InkDark else Ink),
+            color = if (active) MaterialTheme.colorScheme.onPrimary else (colors.ink),
             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
         )
     }

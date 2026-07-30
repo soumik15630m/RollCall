@@ -139,7 +139,7 @@ fun CalendarScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 8.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (isDark) CharcoalSoft else Stone),
+                    .background(colors.surfaceMuted),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 CalendarMode.values().forEach { m ->
@@ -159,7 +159,7 @@ fun CalendarScreen(
                             text = m.name,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (active) Oatmeal else (if (isDark) InkFaintDark else InkFaint),
+                            color = if (active) Oatmeal else (colors.inkFaint),
                             letterSpacing = 1.sp
                         )
                     }
@@ -178,7 +178,7 @@ fun CalendarScreen(
                     text = "${MONTHS[viewDate.monthValue - 1]} ${viewDate.year}",
                     fontFamily = DisplayFont,
                     fontSize = 20.sp,
-                    color = if (isDark) InkDark else Ink,
+                    color = colors.ink,
                     fontWeight = FontWeight.Medium
                 )
                 NavCircle("\u203a", haptic) { viewDate = viewDate.plusMonths(1) }
@@ -195,7 +195,7 @@ fun CalendarScreen(
                             Text(
                                 text = l,
                                 fontSize = 11.sp,
-                                color = if (isDark) InkFaintDark else InkFaint,
+                                color = colors.inkFaint,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -255,7 +255,7 @@ fun CalendarScreen(
             onDismissRequest = { selectedDate = null },
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surface,
-            dragHandle = { BottomSheetDefaults.DragHandle(color = if (isDark) InkFaintDark else InkFaint) }
+            dragHandle = { BottomSheetDefaults.DragHandle(color = colors.inkFaint) }
         ) {
             DateDetailSheetContent(state = state, dateKey = selectedDate!!, viewModel = viewModel)
         }
@@ -269,7 +269,7 @@ private fun NavCircle(symbol: String, haptic: androidx.compose.ui.hapticfeedback
         modifier = Modifier
             .size(40.dp)
             .clip(CircleShape)
-            .background(if (isDark) CharcoalSoft else Stone)
+            .background(colors.surfaceMuted)
             .clickable {
                 SanctuaryHaptics.tick(haptic)
                 onClick()
@@ -279,7 +279,7 @@ private fun NavCircle(symbol: String, haptic: androidx.compose.ui.hapticfeedback
         Text(
             text = symbol,
             fontSize = 18.sp,
-            color = if (isDark) InkDark else Ink
+            color = colors.ink
         )
     }
 }
@@ -293,7 +293,7 @@ private fun LegendDot(color: Color, label: String) {
         Text(
             text = label,
             fontSize = 12.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             fontFamily = BodyFont
         )
     }
@@ -387,7 +387,7 @@ private fun DayCell(
     mod = if (attendanceStatus == DayCellStatus.HOLIDAY && mode == CalendarMode.LEDGER) {
         mod.dashedBorder(Sand, 12.dp)
     } else {
-        mod.border(if (isToday) 2.dp else 1.dp, if (isToday) Sand else (if (isDark) CharcoalSoft else Stone), shape)
+        mod.border(if (isToday) 2.dp else 1.dp, if (isToday) Sand else (colors.surfaceMuted), shape)
     }
 
     val haptic = LocalHapticFeedback.current
@@ -400,7 +400,7 @@ private fun DayCell(
             fontFamily = MonoFont,
             fontSize = 13.sp,
             fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-            color = if (isToday) Sand else (if (mode == CalendarMode.LEDGER) attendanceStatus.textColor() else (if (isDark) InkDark else Ink))
+            color = if (isToday) Sand else (if (mode == CalendarMode.LEDGER) attendanceStatus.textColor() else (colors.ink))
         )
 
         // Tactical Indicator
@@ -533,13 +533,13 @@ private fun DateDetailSheetContent(state: AppState, dateKey: String, viewModel: 
             text = date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.US),
             fontFamily = DisplayFont,
             fontSize = 24.sp,
-            color = if (isDark) InkDark else Ink,
+            color = colors.ink,
             fontWeight = FontWeight.Medium
         )
         Text(
             text = "${date.dayOfMonth} ${date.month.getDisplayName(TextStyle.SHORT, Locale.US)} ${date.year}" + if (isToday) " \u00b7 today" else "",
             fontSize = 14.sp,
-            color = if (isDark) InkDimDark else InkDim,
+            color = colors.inkDim,
             modifier = Modifier.padding(top = 4.dp, bottom = 24.dp),
             fontFamily = BodyFont
         )
@@ -566,7 +566,7 @@ private fun DateDetailSheetContent(state: AppState, dateKey: String, viewModel: 
                                 text = item.label.uppercase(Locale.US),
                                 fontFamily = MonoFont,
                                 fontSize = 10.sp,
-                                color = if (isDark) InkFaintDark else InkFaint
+                                color = colors.inkFaint
                             )
                             if (item.completed) {
                                 Text(
@@ -583,12 +583,12 @@ private fun DateDetailSheetContent(state: AppState, dateKey: String, viewModel: 
                                 text = item.title,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = if (isDark) InkDark else Ink
+                                color = colors.ink
                             )
                             Text(
                                 text = item.detail,
                                 fontSize = 13.sp,
-                                color = if (isDark) InkDimDark else InkDim,
+                                color = colors.inkDim,
                                 modifier = Modifier.padding(top = 2.dp)
                             )
                         }
@@ -624,8 +624,8 @@ private fun DateDetailSheetContent(state: AppState, dateKey: String, viewModel: 
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text(timeLabel.uppercase(), fontFamily = MonoFont, fontSize = 10.sp, color = if (isDark) InkFaintDark else InkFaint)
-                        Text(state.subjectName(p.subjectId), fontSize = 16.sp, color = if (isDark) InkDark else Ink)
+                        Text(timeLabel.uppercase(), fontFamily = MonoFont, fontSize = 10.sp, color = colors.inkFaint)
+                        Text(state.subjectName(p.subjectId), fontSize = 16.sp, color = colors.ink)
                     }
                     PanControl(status = status) { target ->
                         SanctuaryHaptics.tick(haptic)
@@ -641,7 +641,7 @@ private fun DateDetailSheetContent(state: AppState, dateKey: String, viewModel: 
         Text("TASKS DUE", fontSize = 10.sp, letterSpacing = 1.5.sp, color = Terracotta, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(12.dp))
         if (dateTasks.isEmpty()) {
-            Text("No tasks due this day.", fontSize = 13.sp, color = if (isDark) InkDimDark else InkDim)
+            Text("No tasks due this day.", fontSize = 13.sp, color = colors.inkDim)
         } else {
             dateTasks.forEach { task ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
@@ -653,7 +653,7 @@ private fun DateDetailSheetContent(state: AppState, dateKey: String, viewModel: 
                         },
                         colors = CheckboxDefaults.colors(checkedColor = Sage)
                     )
-                    Text(task.title, fontSize = 15.sp, color = if (isDark) InkDark else Ink)
+                    Text(task.title, fontSize = 15.sp, color = colors.ink)
                 }
             }
         }
@@ -670,7 +670,7 @@ private fun DateDetailSheetContent(state: AppState, dateKey: String, viewModel: 
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(if (isDone) Sage.copy(alpha = 0.2f) else (if (isDark) CharcoalSoft else Stone))
+                        .background(if (isDone) Sage.copy(alpha = 0.2f) else (colors.surfaceMuted))
                         .clickable {
                             SanctuaryHaptics.tick(haptic)
                             viewModel.markRitualDone(ritual.id, dateKey)
@@ -689,7 +689,7 @@ private fun DateDetailSheetContent(state: AppState, dateKey: String, viewModel: 
             Text("FOCUS SESSIONS", fontSize = 10.sp, letterSpacing = 1.5.sp, color = Slate, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(12.dp))
             val totalMins = dateSessions.sumOf { it.durationMillis } / 60000
-            Text("Total: ${totalMins}m spent in sanctuary focus.", fontSize = 14.sp, color = if (isDark) InkDark else Ink)
+            Text("Total: ${totalMins}m spent in sanctuary focus.", fontSize = 14.sp, color = colors.ink)
             Spacer(modifier = Modifier.height(24.dp))
         }
 
@@ -699,7 +699,7 @@ private fun DateDetailSheetContent(state: AppState, dateKey: String, viewModel: 
             Text("EVENING REFLECTION", fontSize = 10.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(12.dp))
             BentoCard {
-                Text(journalEntry!!.content, fontSize = 14.sp, color = if (isDark) InkDark else Ink, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+                Text(journalEntry!!.content, fontSize = 14.sp, color = colors.ink, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
             }
         }
 

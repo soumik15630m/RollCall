@@ -1,5 +1,9 @@
 package com.rollcall.app.ui.theme
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import com.rollcall.app.data.DayCellStatus
@@ -42,6 +46,30 @@ val InkFaint = Color(0xFF2D2D2D).copy(alpha = 0.32f)
 val InkDark = Color(0xFFECE7DC)
 val InkDimDark = Color(0xFFECE7DC).copy(alpha = 0.6f)
 val InkFaintDark = Color(0xFFECE7DC).copy(alpha = 0.32f)
+
+/**
+ * Theme-aware semantic tokens. These replace the ~200 hand-written
+ * `if (isSystemInDarkTheme()) FooDark else Foo` branches scattered across the UI with a
+ * single source of truth resolved once by [RollCallTheme]. The values are identical to the
+ * old branches, so this is a pure refactor with no visual change.
+ */
+@Immutable
+data class RollCallColors(
+    val ink: Color,
+    val inkDim: Color,
+    val inkFaint: Color,
+    val surfaceMuted: Color
+)
+
+val LightRollCallColors = RollCallColors(ink = Ink, inkDim = InkDim, inkFaint = InkFaint, surfaceMuted = Stone)
+val DarkRollCallColors = RollCallColors(ink = InkDark, inkDim = InkDimDark, inkFaint = InkFaintDark, surfaceMuted = CharcoalSoft)
+
+val LocalRollCallColors = staticCompositionLocalOf { LightRollCallColors }
+
+/** Convenience accessor: `colors.ink`, `colors.inkFaint`, … inside any composable. */
+val colors: RollCallColors
+    @Composable @ReadOnlyComposable
+    get() = LocalRollCallColors.current
 
 fun Tone.toColor(): Color = when (this) {
     Tone.PRESENT -> Sage
