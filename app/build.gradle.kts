@@ -21,7 +21,15 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            // Dev convenience: sign release with the debug key so it installs for local
+            // performance testing. Replace with a real keystore before any store release.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -37,6 +45,13 @@ android {
     buildFeatures {
         compose = true
     }
+}
+
+// Emit Compose compiler stability/skippability reports so recomposition hotspots can be
+// found from data. Output: app/build/compose_compiler/*.txt
+composeCompiler {
+    reportsDestination = layout.buildDirectory.dir("compose_compiler")
+    metricsDestination = layout.buildDirectory.dir("compose_compiler")
 }
 
 dependencies {

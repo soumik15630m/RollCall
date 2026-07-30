@@ -1,5 +1,6 @@
 package com.rollcall.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -193,6 +194,13 @@ fun RollCallApp() {
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = navBackStackEntry?.destination?.route
         val currentMainRoute = currentSessionRoute(currentRoute)
+
+        // Back / edge-swipe from any non-Home tab returns to Home instead of closing the app.
+        // (An edge swipe at a boundary tab is delivered as a system back, and with an empty
+        // back stack that would otherwise exit — the "swiping at both ends closes the app" bug.)
+        BackHandler(enabled = currentMainRoute != null && currentRoute != Screen.Home.route) {
+            navigateTo(navController, Screen.Home.route)
+        }
         val mainTabs = mainSessionRoutes
         val scope = rememberCoroutineScope()
         var swipePreviewRoute by remember { mutableStateOf<String?>(null) }
@@ -874,20 +882,25 @@ private fun IslandItem(
     val isDark = isSystemInDarkTheme()
     val contentColor by animateColorAsState(
         targetValue = if (active) MaterialTheme.colorScheme.primary else (if (isDark) InkFaintDark else InkFaint),
-        animationSpec = tween(CalmMotion.StandardDurationMs, easing = CalmMotion.EaseCrisp),
+        animationSpec = tween(CalmMotion.RelaxedDurationMs, easing = CalmMotion.EaseSoft),
         label = "island_item_color"
     )
     val bgColor by animateColorAsState(
         targetValue = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else Color.Transparent,
-        animationSpec = tween(CalmMotion.StandardDurationMs, easing = CalmMotion.EaseCrisp),
+        animationSpec = tween(CalmMotion.RelaxedDurationMs, easing = CalmMotion.EaseSoft),
         label = "island_item_bg"
     )
 
+    // One coherent morph: the pill and its label expand/collapse together as a single
+    // width animation (animateContentSize), so the growth is smooth rather than a clipped wipe.
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
             .background(bgColor)
             .clickable { onClick() }
+            .animateContentSize(
+                animationSpec = tween(CalmMotion.RelaxedDurationMs, easing = CalmMotion.EaseSoft)
+            )
             .padding(horizontal = 14.dp, vertical = 8.dp)
             .height(44.dp),
         horizontalArrangement = Arrangement.Center,
@@ -899,16 +912,14 @@ private fun IslandItem(
             tint = contentColor,
             modifier = Modifier.size(20.dp)
         )
-        AnimatedVisibility(
-            visible = active,
-            enter = expandHorizontally(tween(CalmMotion.StandardDurationMs, easing = CalmMotion.EaseCrisp)) + fadeIn(animationSpec = CalmMotion.quickTween()),
-            exit = shrinkHorizontally(tween(CalmMotion.StandardDurationMs, easing = CalmMotion.EaseCrisp)) + fadeOut(animationSpec = CalmMotion.quickTween())
-        ) {
+        if (active) {
             Text(
                 text = label.uppercase(),
                 fontSize = 9.sp,
                 color = contentColor,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier.padding(start = 8.dp),
                 fontFamily = BodyFont,
                 letterSpacing = 1.sp

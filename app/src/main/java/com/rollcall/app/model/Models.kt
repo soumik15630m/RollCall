@@ -1,11 +1,13 @@
 package com.rollcall.app.model
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 /** Subjects are stable entities with their own ID. Periods and Marks reference this ID,
  *  never the name string directly — so renaming a subject can never fragment its history,
  *  and two periods can never accidentally merge just because they share a blank/duplicate name. */
 @Serializable
+@Immutable
 data class Subject(
     val id: String,
     val name: String
@@ -15,18 +17,21 @@ data class Subject(
  *  position within routine[day] IS its slot index — the grid is always exactly slots.size
  *  entries long per day, with subjectId == "" meaning that slot is empty. */
 @Serializable
+@Immutable
 data class Period(
     val id: String,
     val subjectId: String
 )
 
 @Serializable
+@Immutable
 data class Mark(
     val status: String, // "present" | "absent" | "noclass"
     val subjectId: String
 )
 
 @Serializable
+@Immutable
 data class Settings(
     val target: Int = 75,
     val semStart: String = "",
@@ -41,6 +46,7 @@ data class Settings(
 )
 
 @Serializable
+@Immutable
 data class AppState(
     val subjects: List<Subject> = emptyList(),
     val routine: Map<String, List<Period>> = emptyMap(),
@@ -53,6 +59,7 @@ data class AppState(
 )
 
 @Serializable
+@Immutable
 data class Task(
     val id: String,
     val title: String,
@@ -68,6 +75,7 @@ data class Task(
 )
 
 @Serializable
+@Immutable
 data class Subtask(
     val id: String,
     val taskId: String,
@@ -76,6 +84,7 @@ data class Subtask(
 )
 
 @Serializable
+@Immutable
 data class Ritual(
     val id: String,
     val name: String,
@@ -91,6 +100,7 @@ data class Ritual(
 )
 
 @Serializable
+@Immutable
 data class FocusSession(
     val id: Long,
     val subjectId: String,
@@ -100,6 +110,7 @@ data class FocusSession(
 )
 
 @Serializable
+@Immutable
 data class EcosystemEvent(
     val id: String,
     val timestamp: Long,
@@ -109,6 +120,7 @@ data class EcosystemEvent(
 )
 
 @Serializable
+@Immutable
 data class FocusPreset(
     val name: String,
     val subjectId: String,
@@ -118,12 +130,14 @@ data class FocusPreset(
 )
 
 @Serializable
+@Immutable
 data class JournalEntry(
     val date: String,
     val content: String
 )
 
 @Serializable
+@Immutable
 data class SanctuaryAsset(
     val id: String,
     val type: String,
@@ -142,6 +156,7 @@ fun AppState.subjectName(subjectId: String): String =
     subjects.find { it.id == subjectId }?.name ?: "Untitled"
 
 /** One row of the day/time grid, in minutes-since-midnight plus a display label. */
+@Immutable
 data class TimeSlot(
     val index: Int,
     val startMinutes: Int,
