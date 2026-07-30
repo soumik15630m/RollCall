@@ -53,10 +53,12 @@ import kotlinx.coroutines.launch
 fun SettingsSheetContent(
     viewModel: AttendanceViewModel,
     onOpenRoutine: () -> Unit,
-    currentRoute: String? = null
+    currentRoute: String? = null,
+    embedded: Boolean = false
 ) {
     val state by viewModel.state.collectAsState()
     val isDark = isSystemInDarkTheme()
+    val settingsScroll = rememberScrollState()
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -170,7 +172,9 @@ fun SettingsSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            // When hosted inside Sanctuary's scroll, don't add our own (nested same-direction
+            // scroll containers crash at measure time).
+            .then(if (embedded) Modifier else Modifier.verticalScroll(settingsScroll))
             .padding(horizontal = 24.dp, vertical = 8.dp)
             .graphicsLayer {
                 alpha = contentAlpha

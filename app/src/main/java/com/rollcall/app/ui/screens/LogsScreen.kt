@@ -55,7 +55,7 @@ import com.rollcall.app.ui.util.SanctuaryHaptics
 import com.rollcall.app.viewmodel.AttendanceViewModel
 
 @Composable
-fun LogsScreen(viewModel: AttendanceViewModel) {
+fun LogsScreen(viewModel: AttendanceViewModel, embedded: Boolean = false) {
     val state by viewModel.state.collectAsState()
     val isDark = isSystemInDarkTheme()
     var editingEntry by remember { mutableStateOf<LogEntry?>(null) }
@@ -66,6 +66,12 @@ fun LogsScreen(viewModel: AttendanceViewModel) {
             LogEntry(date = date, periodId = periodId, subjectId = mark.subjectId, status = mark.status)
         }
     }.sortedByDescending { it.date }
+
+    val onEdit: (LogEntry) -> Unit = { editingEntry = it }
+    val onDelete: (LogEntry) -> Unit = { entry ->
+        SanctuaryHaptics.neutral(haptic)
+        viewModel.deleteMark(entry.date, entry.periodId)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
@@ -86,6 +92,19 @@ fun LogsScreen(viewModel: AttendanceViewModel) {
 
         if (allLogs.isEmpty()) {
             EmptyState(text = "No attendance logs found.")
+        } else if (embedded) {
+            // Hosted inside Sanctuary's own scroll — render as a plain column so we don't
+            // nest two vertical scroll containers (which crashes at measure time).
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                allLogs.forEach { entry ->
+                    LogRow(entry, state.subjectName(entry.subjectId), isDark, { onEdit(entry) }, { onDelete(entry) })
+                }
+            }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
@@ -93,75 +112,7 @@ fun LogsScreen(viewModel: AttendanceViewModel) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(allLogs, key = { "${it.date}-${it.periodId}" }) { entry ->
-                    BentoCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = prettyDate(entry.date),
-                                    fontFamily = MonoFont,
-                                    fontSize = 11.sp,
-                                    color = if (isDark) InkFaintDark else InkFaint,
-                                    letterSpacing = 0.5.sp
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = state.subjectName(entry.subjectId),
-                                    fontSize = 16.sp,
-                                    color = if (isDark) InkDark else Ink,
-                                    fontWeight = FontWeight.Medium,
-                                    fontFamily = BodyFont
-                                )
-                            }
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                val statusColor = when (entry.status) {
-                                    "present" -> Sage
-                                    "absent" -> Terracotta
-                                    else -> Slate
-                                }
-                                Text(
-                                    text = entry.status.uppercase(),
-                                    fontFamily = MonoFont,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = statusColor
-                                )
-
-                                Spacer(modifier = Modifier.width(12.dp))
-
-                                IconButton(
-                                    onClick = { editingEntry = entry },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Edit,
-                                        contentDescription = "Edit mark",
-                                        tint = if (isDark) InkFaintDark else InkFaint,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        SanctuaryHaptics.neutral(haptic)
-                                        viewModel.deleteMark(entry.date, entry.periodId)
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.DeleteOutline,
-                                        contentDescription = "Delete mark",
-                                        tint = if (isDark) InkFaintDark else InkFaint,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    LogRow(entry, state.subjectName(entry.subjectId), isDark, { onEdit(entry) }, { onDelete(entry) })
                 }
                 item { Spacer(modifier = Modifier.height(120.dp)) }
             }
@@ -182,6 +133,76 @@ fun LogsScreen(viewModel: AttendanceViewModel) {
                 editingEntry = null
             }
         )
+    }
+}
+
+@Composable
+private fun LogRow(
+    entry: LogEntry,
+    subjectName: String,
+    isDark: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    BentoCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = prettyDate(entry.date),
+                    fontFamily = MonoFont,
+                    fontSize = 11.sp,
+                    color = if (isDark) InkFaintDark else InkFaint,
+                    letterSpacing = 0.5.sp
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subjectName,
+                    fontSize = 16.sp,
+                    color = if (isDark) InkDark else Ink,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = BodyFont
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val statusColor = when (entry.status) {
+                    "present" -> Sage
+                    "absent" -> Terracotta
+                    else -> Slate
+                }
+                Text(
+                    text = entry.status.uppercase(),
+                    fontFamily = MonoFont,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = statusColor
+                )
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Edit mark",
+                        tint = if (isDark) InkFaintDark else InkFaint,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteOutline,
+                        contentDescription = "Delete mark",
+                        tint = if (isDark) InkFaintDark else InkFaint,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -231,11 +231,12 @@ fun SanctuaryScreen(
                                 sharedTransitionScope = sharedTransitionScope,
                                 animatedVisibilityScope = animatedVisibilityScope
                             )
-                            "logs" -> if (!compactLogs) LogsScreen(viewModel = viewModel)
+                            "logs" -> if (!compactLogs) LogsScreen(viewModel = viewModel, embedded = true)
                             "settings" -> SettingsSheetContent(
                                 viewModel = viewModel,
                                 onOpenRoutine = onOpenRoutine,
-                                currentRoute = "sanctuary"
+                                currentRoute = "sanctuary",
+                                embedded = true
                             )
                         }
 
