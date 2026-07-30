@@ -75,19 +75,37 @@ fun SettingsSheetContent(
             }
         }
     }
+    // Restoring a backup overwrites everything, so we confirm before applying the picked file.
+    var pendingBackupUri by remember { mutableStateOf<Uri?>(null) }
     val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            runCatching {
-                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: error("Unable to read backup file.")
-                viewModel.importBackupJson(raw)
-            }.onSuccess {
-                android.widget.Toast.makeText(context, "Backup restored.", android.widget.Toast.LENGTH_SHORT).show()
-            }.onFailure {
-                android.widget.Toast.makeText(context, "Backup restore failed.", android.widget.Toast.LENGTH_SHORT).show()
+        pendingBackupUri = uri
+    }
+    pendingBackupUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingBackupUri = null },
+            title = { Text("Restore backup?") },
+            text = { Text("This replaces all current subjects, attendance, tasks, and rituals with the contents of the selected file. This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingBackupUri = null
+                    scope.launch {
+                        runCatching {
+                            val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                                ?: error("Unable to read backup file.")
+                            viewModel.importBackupJson(raw)
+                        }.onSuccess {
+                            android.widget.Toast.makeText(context, "Backup restored.", android.widget.Toast.LENGTH_SHORT).show()
+                        }.onFailure {
+                            android.widget.Toast.makeText(context, "Backup restore failed.", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }) { Text("Restore") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingBackupUri = null }) { Text("Cancel") }
             }
-        }
+        )
     }
     val calendarImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
