@@ -186,12 +186,10 @@ fun RollCallApp() {
         val mainTabs = mainSessionRoutes
         val scope = rememberCoroutineScope()
         var swipePreviewRoute by remember { mutableStateOf<String?>(null) }
-        var swipeOffsetTarget by remember { mutableStateOf(0f) }
-        val swipeOffset by animateFloatAsState(
-            targetValue = swipeOffsetTarget,
-            animationSpec = tween(220, easing = CalmMotion.EaseSoft),
-            label = "session_swipe_offset"
-        )
+        // Driven imperatively during drag and settled with animateTo — its value is read
+        // only inside graphicsLayer/draw lambdas, so swiping never recomposes the shell.
+        val swipeOffset = remember { Animatable(0f) }
+        val swipeOffsetState = remember { derivedStateOf { swipeOffset.value } }
         var previousMainRoute by remember { mutableStateOf<String?>(currentMainRoute) }
         var handoffPulse by remember { mutableStateOf(0) }
         var handoffDirection by remember { mutableStateOf(AnimatedContentTransitionScope.SlideDirection.Left) }
@@ -207,7 +205,7 @@ fun RollCallApp() {
         }
 
         CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
-            CompositionLocalProvider(LocalSessionSwipeOffset provides swipeOffset) {
+            CompositionLocalProvider(LocalSessionSwipeOffset provides swipeOffsetState) {
                 SharedTransitionLayout {
                     Scaffold(
                         bottomBar = {
@@ -226,8 +224,9 @@ fun RollCallApp() {
                                 )
                                 .padding(bottom = innerPadding.calculateBottomPadding())
                                 .graphicsLayer {
-                                    translationX = swipeOffset
-                                    val scale = 1f - (kotlin.math.abs(swipeOffset) / 24000f).coerceAtMost(0.012f)
+                                    val o = swipeOffset.value
+                                    translationX = o
+                                    val scale = 1f - (kotlin.math.abs(o) / 24000f).coerceAtMost(0.012f)
                                     scaleX = scale
                                     scaleY = scale
                                 }
@@ -241,10 +240,11 @@ fun RollCallApp() {
                                             if (route != null) {
                                                 val currentIndex = mainSessionRoutes.indexOf(route)
                                                 val previewIndex = if (dragTotal > 0) currentIndex + 1 else currentIndex - 1
-                                                swipePreviewRoute = mainSessionRoutes.getOrNull(previewIndex)
+                                                val preview = mainSessionRoutes.getOrNull(previewIndex)
+                                                if (preview != swipePreviewRoute) swipePreviewRoute = preview
                                             }
                                             val resistance = dragTotal / (1f + (kotlin.math.abs(dragTotal) / 280f))
-                                            swipeOffsetTarget = resistance * 0.75f
+                                            scope.launch { swipeOffset.snapTo(resistance * 0.75f) }
                                         },
                                         onDragEnd = {
                                             if (!showSearch && !showSettingsSheet) {
@@ -260,7 +260,9 @@ fun RollCallApp() {
                                                 }
                                             }
                                             swipePreviewRoute = null
-                                            swipeOffsetTarget = 0f
+                                            scope.launch {
+                                                swipeOffset.animateTo(0f, tween(220, easing = CalmMotion.EaseSoft))
+                                            }
                                         }
                                     )
                                 }
@@ -289,10 +291,10 @@ fun RollCallApp() {
                                 direction = handoffDirection
                             )
 
-                            if (swipePreviewRoute != null && kotlin.math.abs(swipeOffset) > 8f) {
+                            if (swipePreviewRoute != null) {
                                 SwipePreviewBanner(
                                     route = swipePreviewRoute!!,
-                                    progress = (kotlin.math.abs(swipeOffset) / 96f).coerceIn(0f, 1f)
+                                    progressProvider = { (kotlin.math.abs(swipeOffset.value) / 96f).coerceIn(0f, 1f) }
                                 )
                             }
 
@@ -405,7 +407,7 @@ private fun SessionHandoffVeil(
 }
 
 @Composable
-private fun SwipePreviewBanner(route: String, progress: Float) {
+private fun SwipePreviewBanner(route: String, progressProvider: () -> Float) {
     val description = when (route) {
         Screen.Home.route -> "Home summary"
         Screen.Today.route -> "Attendance ledger"
@@ -415,12 +417,6 @@ private fun SwipePreviewBanner(route: String, progress: Float) {
         Screen.Sanctuary.route -> "Sanctuary"
         else -> "Session"
     }
-    val alpha by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = tween(160, easing = CalmMotion.EaseSoft),
-        label = "swipe_preview_alpha"
-    )
-    if (alpha <= 0.01f) return
 
     Box(
         modifier = Modifier
@@ -433,7 +429,7 @@ private fun SwipePreviewBanner(route: String, progress: Float) {
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
             tonalElevation = 6.dp,
             modifier = Modifier
-                .alpha(alpha)
+                .graphicsLayer { alpha = progressProvider() } // live offset read in draw phase
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
