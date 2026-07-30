@@ -27,6 +27,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.res.stringResource
@@ -208,6 +213,31 @@ fun RollCallApp() {
         // only inside graphicsLayer/draw lambdas, so swiping never recomposes the shell.
         val swipeOffset = remember { Animatable(0f) }
         val swipeOffsetState = remember { derivedStateOf { swipeOffset.value } }
+
+        // Pull-to-search: opening the command palette by over-scrolling past the top of any
+        // screen. Driven by nested scroll (not raw pointer events) so it behaves identically
+        // whether the screen uses a LazyColumn or Modifier.verticalScroll.
+        val pullThresholdPx = with(LocalDensity.current) { 96.dp.toPx() }
+        val pullToSearch = remember {
+            object : NestedScrollConnection {
+                var accumulated = 0f
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (available.y < 0f) accumulated = 0f // any upward intent cancels the pull
+                    return Offset.Zero
+                }
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (source == NestedScrollSource.UserInput && available.y > 0f && !showSearch && !showSettingsSheet) {
+                        accumulated += available.y
+                        if (accumulated >= pullThresholdPx) {
+                            accumulated = 0f
+                            showSearch = true
+                            SanctuaryHaptics.neutral(haptic)
+                        }
+                    }
+                    return Offset.Zero
+                }
+            }
+        }
         var previousMainRoute by remember { mutableStateOf<String?>(currentMainRoute) }
         var handoffPulse by remember { mutableStateOf(0) }
         var handoffDirection by remember { mutableStateOf(AnimatedContentTransitionScope.SlideDirection.Left) }
@@ -241,6 +271,7 @@ fun RollCallApp() {
                                     else Modifier.background(MaterialTheme.colorScheme.background)
                                 )
                                 .padding(bottom = innerPadding.calculateBottomPadding())
+                                .nestedScroll(pullToSearch)
                                 .graphicsLayer {
                                     val o = swipeOffset.value
                                     translationX = o
@@ -256,7 +287,6 @@ fun RollCallApp() {
                                         val down = awaitFirstDown(requireUnconsumed = false)
                                         var dragTotal = 0f
                                         var axis = 0 // 0 = undecided, 1 = horizontal, 2 = vertical
-                                        var searchTriggered = false
                                         val slop = viewConfiguration.touchSlop
                                         while (true) {
                                             val event = awaitPointerEvent()
@@ -286,19 +316,9 @@ fun RollCallApp() {
                                                     val resistance = dragTotal / (1f + (kotlin.math.abs(dragTotal) / 280f))
                                                     scope.launch { swipeOffset.snapTo(resistance * 0.75f) }
                                                 }
-                                                2 -> {
-                                                    // Only open search if a child (e.g. a scrolling list) hasn't
-                                                    // already claimed the vertical drag.
-                                                    val dyTotal = change.position.y - down.position.y
-                                                    if (!searchTriggered && !change.isConsumed &&
-                                                        dyTotal > 80f && !showSearch && !showSettingsSheet
-                                                    ) {
-                                                        searchTriggered = true
-                                                        change.consume()
-                                                        showSearch = true
-                                                        SanctuaryHaptics.neutral(haptic)
-                                                    }
-                                                }
+                                                // axis == 2 (vertical) is left to the child scrollables; the
+                                                // pull-to-search gesture is handled by a NestedScrollConnection
+                                                // so it works identically for LazyColumn and verticalScroll.
                                             }
                                         }
                                         if (axis == 1) {
