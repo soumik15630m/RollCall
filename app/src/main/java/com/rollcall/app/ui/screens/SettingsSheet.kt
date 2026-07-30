@@ -1,0 +1,1306 @@
+package com.rollcall.app.ui.screens
+
+import android.net.Uri
+import android.os.Build
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.content.pm.PackageManager
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.rollcall.app.data.prettyDate
+import com.rollcall.app.data.todayKey
+import com.rollcall.app.model.DISPLAY_ORDER
+import com.rollcall.app.model.subjectName
+import com.rollcall.app.ui.components.BentoCard
+import com.rollcall.app.ui.components.DayChip
+import com.rollcall.app.ui.theme.*
+import com.rollcall.app.ui.util.SanctuaryHaptics
+import com.rollcall.app.viewmodel.AttendanceViewModel
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun SettingsSheetContent(
+    viewModel: AttendanceViewModel,
+    onOpenRoutine: () -> Unit,
+    currentRoute: String? = null
+) {
+    val state by viewModel.state.collectAsState()
+    val isDark = isSystemInDarkTheme()
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                val json = viewModel.exportBackupJson()
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
+                    ?: error("Unable to open backup destination.")
+            }.onSuccess {
+                android.widget.Toast.makeText(context, "Backup saved.", android.widget.Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                android.widget.Toast.makeText(context, "Backup export failed.", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Unable to read backup file.")
+                viewModel.importBackupJson(raw)
+            }.onSuccess {
+                android.widget.Toast.makeText(context, "Backup restored.", android.widget.Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                android.widget.Toast.makeText(context, "Backup restore failed.", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val calendarImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Unable to read calendar file.")
+                viewModel.importCalendarIcs(raw)
+            }.onSuccess { assignments ->
+                val message = if (assignments > 0) {
+                    "Imported timetable from calendar file."
+                } else {
+                    "No recurring class blocks found in that file."
+                }
+                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                android.widget.Toast.makeText(context, "Calendar import failed.", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val message = if (granted) "Notifications enabled." else "Notifications permission not granted."
+        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    val focusAmbience by viewModel.focusAmbience.collectAsState()
+    val focusDurationMinutes by viewModel.focusDurationMinutes.collectAsState()
+    val focusPresets by viewModel.focusPresets.collectAsState()
+    val focusShowAssets by viewModel.focusShowAssets.collectAsState()
+    val homeCompactMode by viewModel.homeCompactMode.collectAsState()
+    val homeSummaryOrder by viewModel.homeSummaryOrder.collectAsState()
+    val defaultOpeningScreen by viewModel.defaultOpeningScreen.collectAsState()
+    val ritualsShowCompleted by viewModel.ritualsShowCompleted.collectAsState()
+    val ritualsDensity by viewModel.ritualsDensity.collectAsState()
+    val calendarCompactLegend by viewModel.calendarCompactLegend.collectAsState()
+    val calendarCompactMonth by viewModel.calendarCompactMonth.collectAsState()
+    val sanctuaryCompactLogs by viewModel.sanctuaryCompactLogs.collectAsState()
+    val sanctuarySectionOrder by viewModel.sanctuarySectionOrder.collectAsState()
+    val taskViewModeName by viewModel.taskViewMode.collectAsState()
+    val taskSortModeName by viewModel.taskSortMode.collectAsState()
+    val taskDensity by viewModel.taskDensity.collectAsState()
+    val routeKey = currentRouteKey(currentRoute)
+    var pendingReset by remember { mutableStateOf<ResetScope?>(null) }
+    var presented by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { presented = true }
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (presented) 1f else 0f,
+        animationSpec = tween(220, easing = CalmMotion.EaseSoft),
+        label = "settings_sheet_alpha"
+    )
+    val contentScale by animateFloatAsState(
+        targetValue = if (presented) 1f else 0.985f,
+        animationSpec = tween(220, easing = CalmMotion.EaseSoft),
+        label = "settings_sheet_scale"
+    )
+    val contentOffsetY by animateFloatAsState(
+        targetValue = if (presented) 0f else 10f,
+        animationSpec = tween(220, easing = CalmMotion.EaseSoft),
+        label = "settings_sheet_offset_y"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 8.dp)
+            .graphicsLayer {
+                alpha = contentAlpha
+                scaleX = contentScale
+                scaleY = contentScale
+                translationY = contentOffsetY
+            }
+    ) {
+        Text(
+            text = "Settings",
+            fontFamily = DisplayFont,
+            fontSize = 24.sp,
+            color = if (isDark) InkDark else Ink,
+            fontWeight = FontWeight.Medium
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        BentoCard {
+            Text(
+                text = "CURRENT SESSION",
+                fontSize = 11.sp,
+                letterSpacing = 1.5.sp,
+                color = Sage,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = currentRouteLabel(currentRoute),
+                fontFamily = DisplayFont,
+                fontSize = 22.sp,
+                color = if (isDark) InkDark else Ink,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = currentRouteDescription(currentRoute),
+                fontSize = 13.sp,
+                color = if (isDark) InkDimDark else InkDim,
+                fontFamily = BodyFont,
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                currentRouteHighlights(currentRoute).forEach { highlight ->
+                    AssistChip(
+                        onClick = {},
+                        enabled = false,
+                        label = { Text(highlight, fontSize = 11.sp) },
+                        colors = AssistChipDefaults.assistChipColors(
+                            disabledContainerColor = if (isDark) CharcoalSoft else Stone,
+                            disabledLabelColor = if (isDark) InkDark else Ink
+                        )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        when (routeKey) {
+            "home" -> HomeSessionCard(
+                isDark = isDark,
+                compactMode = homeCompactMode,
+                summaryOrder = homeSummaryOrder,
+                defaultOpeningScreen = defaultOpeningScreen,
+                onToggleCompactMode = viewModel::setHomeCompactMode,
+                onChangeSummaryOrder = viewModel::setHomeSummaryOrder,
+                onChangeDefaultOpeningScreen = viewModel::setDefaultOpeningScreen
+            )
+            "today" -> TodaySessionCard(
+                isDark = isDark,
+                state = state,
+                onUpdateTarget = viewModel::updateTarget,
+                onUpdateSemStart = viewModel::updateSemStart,
+                onUpdateSemEnd = viewModel::updateSemEnd,
+                onToggleWeeklyOff = viewModel::setWeeklyOff,
+                onAddHolidayRange = viewModel::addHolidayRange,
+                onRemoveHoliday = viewModel::removeHoliday
+            )
+            "tasks" -> TaskSessionCard(
+                isDark = isDark,
+                currentViewMode = taskViewModeName,
+                currentSortMode = taskSortModeName,
+                currentDensity = taskDensity,
+                onChangeViewMode = viewModel::setTaskViewMode,
+                onChangeSortMode = viewModel::setTaskSortMode,
+                onChangeDensity = viewModel::setTaskDensity
+            )
+            "focus" -> FocusSessionCard(
+                isDark = isDark,
+                focusAmbience = focusAmbience,
+                focusDurationMinutes = focusDurationMinutes,
+                focusPresets = focusPresets,
+                showAssets = focusShowAssets,
+                onSetAmbience = viewModel::setFocusAmbience,
+                onSetDuration = viewModel::setFocusDuration,
+                onToggleShowAssets = viewModel::setFocusShowAssets
+            )
+            "rituals" -> RitualsSessionCard(
+                isDark = isDark,
+                showCompleted = ritualsShowCompleted,
+                density = ritualsDensity,
+                onToggleShowCompleted = viewModel::setRitualsShowCompleted,
+                onChangeDensity = viewModel::setRitualsDensity
+            )
+            "calendar" -> CalendarSessionCard(
+                isDark = isDark,
+                compactLegend = calendarCompactLegend,
+                compactMonth = calendarCompactMonth,
+                onToggleCompactLegend = viewModel::setCalendarCompactLegend,
+                onToggleCompactMonth = viewModel::setCalendarCompactMonth
+            )
+            "sanctuary" -> SanctuarySessionCard(
+                isDark = isDark,
+                compactLogs = sanctuaryCompactLogs,
+                sectionOrder = sanctuarySectionOrder,
+                onToggleCompactLogs = viewModel::setSanctuaryCompactLogs,
+                onChangeSectionOrder = viewModel::setSanctuarySectionOrder
+            )
+            else -> BentoCard {
+                Text(
+                    text = "No extra session controls yet",
+                    fontSize = 11.sp,
+                    letterSpacing = 1.5.sp,
+                    color = Sage,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "This session is kept intentionally lean for now. The controls that matter live directly in the screen itself.",
+                    fontSize = 13.sp,
+                    color = if (isDark) InkDimDark else InkDim,
+                    fontFamily = BodyFont,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(48.dp))
+    }
+
+    pendingReset?.let { scope ->
+        AlertDialog(
+            onDismissRequest = { pendingReset = null },
+            title = { Text(scope.title) },
+            text = { Text(scope.description, fontFamily = BodyFont) },
+            confirmButton = {
+                TextButton(onClick = {
+                    SanctuaryHaptics.success(haptic)
+                    when (scope) {
+                        ResetScope.Attendance -> viewModel.resetAttendanceData()
+                        ResetScope.Tasks -> viewModel.resetTaskData()
+                        ResetScope.Habits -> viewModel.resetHabitData()
+                        ResetScope.Focus -> viewModel.resetFocusData()
+                        ResetScope.Journal -> viewModel.resetJournalData()
+                        ResetScope.AllContent -> viewModel.resetAllContent()
+                    }
+                    pendingReset = null
+                }) { Text("Reset") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    SanctuaryHaptics.neutral(haptic)
+                    pendingReset = null
+                }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+private sealed class ResetScope(val title: String, val description: String) {
+    data object Attendance : ResetScope(
+        "Reset Attendance",
+        "This clears marks and holiday overrides only. Your subjects, tasks, habits, and focus history stay intact."
+    )
+
+    data object Tasks : ResetScope(
+        "Reset Tasks",
+        "This clears all tasks and subtasks only. Attendance, habits, focus, and journal entries stay intact."
+    )
+
+    data object Habits : ResetScope(
+        "Reset Habits",
+        "This clears rituals and ritual marks only. Attendance, tasks, focus, and journal entries stay intact."
+    )
+
+    data object Focus : ResetScope(
+        "Reset Focus",
+        "This clears focus sessions only. Attendance, tasks, habits, and journal entries stay intact."
+    )
+
+    data object Journal : ResetScope(
+        "Reset Journal",
+        "This clears all journal entries only. Everything else stays intact."
+    )
+
+    data object AllContent : ResetScope(
+        "Reset All Content",
+        "This clears subjects, routine, attendance, tasks, habits, focus sessions, sanctuary assets, and journal entries."
+    )
+}
+
+private fun currentRouteLabel(route: String?): String = when {
+    route == null -> "All sessions"
+    route == "home" -> "Home summary"
+    route == "today" -> "Attendance ledger"
+    route?.startsWith("tasks") == true -> "Task control room"
+    route == "focus" -> "Focus sanctuary"
+    route == "rituals" -> "Habit garden"
+    route == "sanctuary" -> "Sanctuary"
+    route?.startsWith("calendar") == true -> "Calendar"
+    route == "routine" -> "Routine editor"
+    else -> "Session settings"
+}
+
+private fun currentRouteDescription(route: String?): String = when {
+    route == null -> "Global settings and context-aware shortcuts for the entire app."
+    route == "home" -> "Adjust summary behavior, quick actions, and the calm feel of the dashboard."
+    route == "today" -> "Tune how attendance marks, schedule data, and daily controls behave."
+    route?.startsWith("tasks") == true -> "Keep task capture, defaults, and focus handoff easy to reach."
+    route == "focus" -> "Shape the timer experience, ambience, and motion level for deep work."
+    route == "rituals" -> "Refine habit cadence, ritual pace, and completion feedback."
+    route == "sanctuary" -> "Tune the wider ecosystem, synced records, and archive controls."
+    route?.startsWith("calendar") == true -> "Manage calendar-linked routines and the way the planner feels."
+    route == "routine" -> "Edit the timetable and structural settings that power the rest of the app."
+    else -> "The sheet adapts to the session you are in."
+}
+
+private fun currentRouteHighlights(route: String?): List<String> = when {
+    route == null -> listOf("Reduced motion", "Haptics", "Backups")
+    route == "home" -> listOf("Summary view", "Quick focus", "Task actions")
+    route == "today" -> listOf("P / A / N marks", "Routine grid", "Calendar jump")
+    route?.startsWith("tasks") == true -> listOf("Add tasks", "Filters", "Due dates")
+    route == "focus" -> listOf("Ambience", "Duration", "DND")
+    route == "rituals" -> listOf("Habit cadence", "Streaks", "Completion bloom")
+    route == "sanctuary" -> listOf("Ecosystem", "Journal", "Archives")
+    route?.startsWith("calendar") == true -> listOf("Legend", "Month view", "Focus timeline")
+    route == "routine" -> listOf("Time grid", "Subjects", "Imports")
+    else -> listOf("Calm motion", "Context", "Restore")
+}
+
+private fun currentRouteKey(route: String?): String = when {
+    route?.startsWith("tasks") == true -> "tasks"
+    route == "focus" -> "focus"
+    route == "today" -> "today"
+    route?.startsWith("calendar") == true -> "calendar"
+    route == "rituals" -> "rituals"
+    route == "sanctuary" -> "sanctuary"
+    route == "home" -> "home"
+    route == "routine" -> "routine"
+    else -> "other"
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HomeSessionCard(
+    isDark: Boolean,
+    compactMode: Boolean,
+    summaryOrder: String,
+    defaultOpeningScreen: String,
+    onToggleCompactMode: (Boolean) -> Unit,
+    onChangeSummaryOrder: (String) -> Unit,
+    onChangeDefaultOpeningScreen: (String) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    BentoCard {
+        Text(
+            text = "HOME SESSION",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Tune the landing page to feel calmer or fuller.",
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
+        )
+        SettingRow("Compact home mode") {
+            Switch(
+                checked = compactMode,
+                onCheckedChange = {
+                    SanctuaryHaptics.success(haptic)
+                    onToggleCompactMode(it)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = Sage,
+                    uncheckedThumbColor = if (isDark) InkDark else Oatmeal,
+                    uncheckedTrackColor = if (isDark) CharcoalSoft else Stone
+                )
+            )
+        }
+        Text(
+            text = if (compactMode) {
+                "The dashboard keeps only the essential summary and removes the larger ecosystem panel."
+            } else {
+                "The full sanctuary snapshot stays visible for a richer overview."
+            },
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = "Summary order",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Balanced", "Tasks first", "Focus first", "Rituals first").forEach { order ->
+                FilterChip(
+                    selected = summaryOrder == order,
+                    onClick = { onChangeSummaryOrder(order) },
+                    label = { Text(order) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = "Default opening screen",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                "home" to "Home",
+                "today" to "Today",
+                "tasks" to "Tasks",
+                "focus" to "Focus",
+                "rituals" to "Habits",
+                "sanctuary" to "Sanctuary"
+            ).forEach { (routeKey, label) ->
+                FilterChip(
+                    selected = defaultOpeningScreen == routeKey,
+                    onClick = { onChangeDefaultOpeningScreen(routeKey) },
+                    label = { Text(label) }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TodaySessionCard(
+    isDark: Boolean,
+    state: com.rollcall.app.model.AppState,
+    onUpdateTarget: (Int) -> Unit,
+    onUpdateSemStart: (String) -> Unit,
+    onUpdateSemEnd: (String) -> Unit,
+    onToggleWeeklyOff: (String, Boolean) -> Unit,
+    onAddHolidayRange: (String, String) -> Unit,
+    onRemoveHoliday: (String) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    BentoCard {
+        Text(
+            text = "ATTENDANCE SESSION",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Tune the attendance lens for this session only.",
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
+        )
+
+        SettingRow("Target attendance") {
+            TargetInput(value = state.settings.target) { onUpdateTarget(it) }
+        }
+        DividerSoft()
+        SettingRow("Semester start") {
+            DatePickerField(dateKey = state.settings.semStart) { onUpdateSemStart(it) }
+        }
+        DividerSoft()
+        SettingRow("Semester end") {
+            DatePickerField(dateKey = state.settings.semEnd) { onUpdateSemEnd(it) }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "Weekly off days",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DISPLAY_ORDER.forEach { day ->
+                val isOff = state.settings.weeklyOff.contains(day)
+                DayChip(label = day.take(2), active = isOff) { onToggleWeeklyOff(day, !isOff) }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "One-off holidays",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        var rangeStart by remember { mutableStateOf("") }
+        var rangeEnd by remember { mutableStateOf("") }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                DatePickerField(dateKey = rangeStart, label = "From") { rangeStart = it }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                DatePickerField(dateKey = rangeEnd, label = "To") { rangeEnd = it }
+            }
+            Button(
+                onClick = {
+                    if (rangeStart.isNotEmpty() && rangeEnd.isNotEmpty()) {
+                        onAddHolidayRange(rangeStart, rangeEnd)
+                        rangeStart = ""
+                        rangeEnd = ""
+                    }
+                },
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp)
+            ) {
+                Text("Bulk Add", fontSize = 11.sp)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        if (state.holidays.isEmpty()) {
+            Text(
+                text = "No special dates marked yet.",
+                fontSize = 13.sp,
+                color = if (isDark) InkFaintDark else InkFaint,
+                fontFamily = BodyFont
+            )
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                state.holidays.sorted().forEach { date ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isDark) CharcoalSoft else Stone)
+                            .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = prettyDate(date),
+                                fontFamily = MonoFont,
+                                fontSize = 12.sp,
+                                color = if (isDark) InkDark else Ink
+                            )
+                            IconButton(
+                                onClick = {
+                                    SanctuaryHaptics.cost(haptic)
+                                    onRemoveHoliday(date)
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Text(
+                                    text = "×",
+                                    fontSize = 16.sp,
+                                    color = if (isDark) InkFaintDark else InkFaint
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TaskSessionCard(
+    isDark: Boolean,
+    currentViewMode: String,
+    currentSortMode: String,
+    currentDensity: String,
+    onChangeViewMode: (String) -> Unit,
+    onChangeSortMode: (String) -> Unit,
+    onChangeDensity: (String) -> Unit
+) {
+    BentoCard {
+        Text(
+            text = "TASK SESSION",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Only task-board controls that affect how this session behaves.",
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
+        )
+
+        Text(
+            text = "Default view",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            enumValues<TaskViewMode>().forEach { mode ->
+                FilterChip(
+                    selected = currentViewMode == mode.name,
+                    onClick = { onChangeViewMode(mode.name) },
+                    label = { Text(mode.label) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = "Default sort",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            enumValues<TaskSortMode>().forEach { mode ->
+                FilterChip(
+                    selected = currentSortMode == mode.name,
+                    onClick = { onChangeSortMode(mode.name) },
+                    label = { Text(mode.label) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = "Board density",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Airy", "Balanced", "Compact").forEach { option ->
+                FilterChip(
+                    selected = currentDensity == option,
+                    onClick = { onChangeDensity(option) },
+                    label = { Text(option) }
+                )
+            }
+        }
+        Text(
+            text = if (currentDensity == "Compact") {
+                "Cards sit tighter together so the task board feels denser and faster to scan."
+            } else if (currentDensity == "Airy") {
+                "Cards breathe a little more for a calmer, more spacious board."
+            } else {
+                "A balanced spacing keeps the board readable without feeling crowded."
+            },
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FocusSessionCard(
+    isDark: Boolean,
+    focusAmbience: String,
+    focusDurationMinutes: Int,
+    focusPresets: List<com.rollcall.app.model.FocusPreset>,
+    showAssets: Boolean,
+    onSetAmbience: (String) -> Unit,
+    onSetDuration: (Int) -> Unit,
+    onToggleShowAssets: (Boolean) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val ambienceOptions = listOf(
+        "none" to "Off",
+        "rain" to "Rain",
+        "wind" to "Wind",
+        "sanctuary" to "Sanctuary"
+    )
+    BentoCard {
+        Text(
+            text = "FOCUS SESSION",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Tune the timer and ambience for deep work.",
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
+        )
+
+        Text(
+            text = "Default duration",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(15, 25, 45, 60).forEach { minutes ->
+                FilterChip(
+                    selected = focusDurationMinutes == minutes,
+                    onClick = { onSetDuration(minutes) },
+                    label = { Text("${minutes}m") }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = "Ambience",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ambienceOptions.forEach { (value, label) ->
+                FilterChip(
+                    selected = focusAmbience == value,
+                    onClick = { onSetAmbience(value) },
+                    label = { Text(label) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        SettingRow("Garden assets") {
+            Switch(
+                checked = showAssets,
+                onCheckedChange = {
+                    SanctuaryHaptics.success(haptic)
+                    onToggleShowAssets(it)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = Sage,
+                    uncheckedThumbColor = if (isDark) InkDark else Oatmeal,
+                    uncheckedTrackColor = if (isDark) CharcoalSoft else Stone
+                )
+            )
+        }
+        Text(
+            text = if (showAssets) {
+                "The focus garden stays visible behind the timer."
+            } else {
+                "A cleaner canvas removes background assets for a more minimal focus space."
+            },
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+
+        if (focusPresets.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "Saved presets",
+                fontSize = 11.sp,
+                letterSpacing = 1.5.sp,
+                color = Sage,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                focusPresets.take(6).forEach { preset ->
+                    AssistChip(
+                        onClick = {},
+                        enabled = false,
+                        label = { Text("${preset.name} · ${preset.durationMinutes}m", fontSize = 11.sp) },
+                        colors = AssistChipDefaults.assistChipColors(
+                            disabledContainerColor = if (isDark) CharcoalSoft else Stone,
+                            disabledLabelColor = if (isDark) InkDark else Ink
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RitualsSessionCard(
+    isDark: Boolean,
+    showCompleted: Boolean,
+    density: String,
+    onToggleShowCompleted: (Boolean) -> Unit,
+    onChangeDensity: (String) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    BentoCard {
+        Text(
+            text = "RITUALS SESSION",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Decide whether completed habits stay in the ritual board.",
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
+        )
+        SettingRow("Show completed rituals") {
+            Switch(
+                checked = showCompleted,
+                onCheckedChange = {
+                    SanctuaryHaptics.success(haptic)
+                    onToggleShowCompleted(it)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = Sage,
+                    uncheckedThumbColor = if (isDark) InkDark else Oatmeal,
+                    uncheckedTrackColor = if (isDark) CharcoalSoft else Stone
+                )
+            )
+        }
+        Text(
+            text = if (showCompleted) {
+                "Completed rituals stay visible so you can revisit streaks and blooms."
+            } else {
+                "The board stays focused on active habits only."
+            },
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = "Card density",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Airy", "Balanced", "Compact").forEach { option ->
+                FilterChip(
+                    selected = density == option,
+                    onClick = { onChangeDensity(option) },
+                    label = { Text(option) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarSessionCard(
+    isDark: Boolean,
+    compactLegend: Boolean,
+    compactMonth: Boolean,
+    onToggleCompactLegend: (Boolean) -> Unit,
+    onToggleCompactMonth: (Boolean) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    BentoCard {
+        Text(
+            text = "CALENDAR SESSION",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Trim the month view down when you want a cleaner calendar read.",
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
+        )
+        SettingRow("Compact legend") {
+            Switch(
+                checked = compactLegend,
+                onCheckedChange = {
+                    SanctuaryHaptics.success(haptic)
+                    onToggleCompactLegend(it)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = Sage,
+                    uncheckedThumbColor = if (isDark) InkDark else Oatmeal,
+                    uncheckedTrackColor = if (isDark) CharcoalSoft else Stone
+                )
+            )
+        }
+        Text(
+            text = if (compactLegend) {
+                "Legend chips hide so the calendar reads like a pure grid."
+            } else {
+                "Legend chips remain visible below the month grid."
+            },
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+        SettingRow("Compact month grid") {
+            Switch(
+                checked = compactMonth,
+                onCheckedChange = {
+                    SanctuaryHaptics.success(haptic)
+                    onToggleCompactMonth(it)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = Sage,
+                    uncheckedThumbColor = if (isDark) InkDark else Oatmeal,
+                    uncheckedTrackColor = if (isDark) CharcoalSoft else Stone
+                )
+            )
+        }
+        Text(
+            text = if (compactMonth) {
+                "The month grid tightens up and reads more like a quiet planner."
+            } else {
+                "The calendar keeps its roomier spacing."
+            },
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SanctuarySessionCard(
+    isDark: Boolean,
+    compactLogs: Boolean,
+    sectionOrder: String,
+    onToggleCompactLogs: (Boolean) -> Unit,
+    onChangeSectionOrder: (String) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    BentoCard {
+        Text(
+            text = "SANCTUARY SESSION",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Choose how much of the journal wall and logs should be shown.",
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
+        )
+        SettingRow("Compact logs") {
+            Switch(
+                checked = compactLogs,
+                onCheckedChange = {
+                    SanctuaryHaptics.success(haptic)
+                    onToggleCompactLogs(it)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = Sage,
+                    uncheckedThumbColor = if (isDark) InkDark else Oatmeal,
+                    uncheckedTrackColor = if (isDark) CharcoalSoft else Stone
+                )
+            )
+        }
+        Text(
+            text = if (compactLogs) {
+                "Logs are hidden to keep the sanctuary focused on subjects and settings."
+            } else {
+                "Logs stay visible for a fuller ecosystem view."
+            },
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = "Section order",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Subjects first", "Logs first", "Settings first").forEach { order ->
+                FilterChip(
+                    selected = sectionOrder == order,
+                    onClick = { onChangeSectionOrder(order) },
+                    label = { Text(order) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    val isDark = isSystemInDarkTheme()
+    Text(
+        text = text,
+        fontSize = 11.sp,
+        letterSpacing = 1.5.sp,
+        color = Sage,
+        modifier = Modifier.padding(top = 24.dp, bottom = 10.dp),
+        fontWeight = FontWeight.Bold
+    )
+}
+
+@Composable
+private fun SettingRow(label: String, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    val isDark = isSystemInDarkTheme()
+    val haptic = LocalHapticFeedback.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable {
+                SanctuaryHaptics.tick(haptic)
+                onClick()
+            } else Modifier)
+            .padding(vertical = 16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 15.sp,
+            color = if (isDark) InkDark else Ink,
+            fontFamily = BodyFont
+        )
+        content()
+    }
+}
+
+@Composable
+private fun DividerSoft() {
+    val isDark = isSystemInDarkTheme()
+    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(if (isDark) CharcoalSoft else Stone))
+}
+
+@Composable
+private fun TargetInput(value: Int, onChange: (Int) -> Unit) {
+    var text by remember(value) { mutableStateOf(value.toString()) }
+    val isDark = isSystemInDarkTheme()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        BasicTextField(
+            value = text,
+            onValueChange = { new ->
+                val filtered = new.filter { it.isDigit() }.take(3)
+                text = filtered
+                filtered.toIntOrNull()?.let { onChange(it.coerceIn(0, 100)) }
+            },
+            textStyle = TextStyle(
+                color = if (isDark) InkDark else Ink,
+                fontFamily = MonoFont,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.End
+            ),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            cursorBrush = SolidColor(Sage),
+            modifier = Modifier.width(46.dp)
+        )
+        Text(
+            text = " %",
+            fontFamily = MonoFont,
+            fontSize = 16.sp,
+            color = if (isDark) InkDark else Ink
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DatePickerField(dateKey: String, label: String? = null, onDateSelected: (String) -> Unit) {
+    var showPicker by remember { mutableStateOf(false) }
+    val isDark = isSystemInDarkTheme()
+    val haptic = LocalHapticFeedback.current
+    val displayText = if (dateKey.isEmpty()) (label ?: "Set date") else prettyDate(dateKey)
+
+    Text(
+        text = displayText,
+        fontFamily = MonoFont,
+        fontSize = 14.sp,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.clickable {
+            SanctuaryHaptics.tick(haptic)
+            showPicker = true
+        },
+        fontWeight = FontWeight.Bold
+    )
+
+    if (showPicker) {
+        val initialMillis = if (dateKey.isNotEmpty()) {
+            val parts = dateKey.split("-").map { it.toInt() }
+            val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+            utcCal.set(parts[0], parts[1] - 1, parts[2], 0, 0, 0)
+            utcCal.set(Calendar.MILLISECOND, 0)
+            utcCal.timeInMillis
+        } else System.currentTimeMillis()
+
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+        DatePickerDialog(
+            onDismissRequest = { showPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    SanctuaryHaptics.success(haptic)
+                    pickerState.selectedDateMillis?.let { millis ->
+                        val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+                        utcCal.timeInMillis = millis
+                        val key = String.format(
+                            Locale.US, "%04d-%02d-%02d",
+                            utcCal.get(Calendar.YEAR), utcCal.get(Calendar.MONTH) + 1, utcCal.get(Calendar.DAY_OF_MONTH)
+                        )
+                        onDateSelected(key)
+                    }
+                    showPicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = {
+                SanctuaryHaptics.neutral(haptic)
+                showPicker = false
+            }) { Text("Cancel") } },
+            colors = DatePickerDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surface
+            )
+        ) { DatePicker(state = pickerState) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WidgetInfoRow(name: String, desc: String) {
+    val isDark = isSystemInDarkTheme()
+    Column(modifier = Modifier.padding(bottom = 16.dp)) {
+        Text(
+            text = name,
+            fontSize = 15.sp,
+            color = if (isDark) InkDark else Ink,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = BodyFont
+        )
+        Text(
+            text = desc,
+            fontSize = 13.sp,
+            color = if (isDark) InkDimDark else InkDim,
+            modifier = Modifier.padding(top = 4.dp),
+            lineHeight = 18.sp,
+            fontFamily = BodyFont
+        )
+    }
+}
+
+@Composable
+private fun OutlinedActionButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val isDark = isSystemInDarkTheme()
+    val haptic = LocalHapticFeedback.current
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .border(1.dp, if (isDark) CharcoalSoft else Stone, RoundedCornerShape(12.dp))
+            .clickable {
+                SanctuaryHaptics.tick(haptic)
+                onClick()
+            }
+            .padding(vertical = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            color = if (isDark) InkDark else Ink,
+            textAlign = TextAlign.Center,
+            fontFamily = BodyFont,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}

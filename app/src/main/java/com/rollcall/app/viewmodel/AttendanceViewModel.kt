@@ -1,0 +1,945 @@
+package com.rollcall.app.viewmodel
+
+import androidx.lifecycle.viewModelScope
+import androidx.core.content.ContextCompat
+import android.os.Build
+import android.app.NotificationManager
+import com.rollcall.app.data.pctOf
+import com.rollcall.app.data.preferences.UserPreferencesRepository
+import com.rollcall.app.data.repository.*
+import com.rollcall.app.model.*
+import com.rollcall.app.service.FocusForegroundService
+import com.rollcall.app.service.SanctuaryNotificationService
+import com.rollcall.app.ui.util.FocusAmbiencePlayer
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.util.UUID
+import javax.inject.Inject
+
+sealed class NextClassStatus {
+    object SanctuaryRest : NextClassStatus()
+    data class Active(val period: Period, val subjectName: String, val isActiveNow: Boolean) : NextClassStatus()
+}
+
+@HiltViewModel
+class AttendanceViewModel @Inject constructor(
+    private val repository: AttendanceRepository,
+    private val taskRepository: TaskRepository,
+    private val ritualRepository: RitualRepository,
+    private val focusRepository: FocusRepository,
+    private val journalRepository: JournalRepository,
+    private val sanctuaryAssetRepository: SanctuaryAssetRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context
+) : androidx.lifecycle.ViewModel() {
+
+    private val appContext = context
+    private val notificationService = SanctuaryNotificationService(context)
+    private val focusAmbiencePlayer = FocusAmbiencePlayer(context)
+    private val backupJson = Json { prettyPrint = true; ignoreUnknownKeys = true }
+
+    val shouldShowOnboarding: StateFlow<Boolean> = userPreferencesRepository.shouldShowOnboarding
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    val preferencesLoaded: StateFlow<Boolean> = userPreferencesRepository.preferencesLoaded
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val sanctuaryName: StateFlow<String> = userPreferencesRepository.sanctuaryName
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    val focusAmbience: StateFlow<String> = userPreferencesRepository.focusAmbience
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "none")
+
+    val focusDurationMinutes: StateFlow<Int> = userPreferencesRepository.focusDurationMinutes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 25)
+
+    val focusPresets: StateFlow<List<FocusPreset>> = userPreferencesRepository.focusPresets
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val reducedMotion: StateFlow<Boolean> = userPreferencesRepository.reducedMotion
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val taskViewMode: StateFlow<String> = userPreferencesRepository.taskViewMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Active")
+
+    val taskSortMode: StateFlow<String> = userPreferencesRepository.taskSortMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "DueDate")
+
+    val taskDensity: StateFlow<String> = userPreferencesRepository.taskDensity
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Balanced")
+
+    val homeCompactMode: StateFlow<Boolean> = userPreferencesRepository.homeCompactMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val homeSummaryOrder: StateFlow<String> = userPreferencesRepository.homeSummaryOrder
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Balanced")
+
+    val defaultOpeningScreen: StateFlow<String> = userPreferencesRepository.defaultOpeningScreen
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "home")
+
+    val ritualsShowCompleted: StateFlow<Boolean> = userPreferencesRepository.ritualsShowCompleted
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    val ritualsDensity: StateFlow<String> = userPreferencesRepository.ritualsDensity
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Balanced")
+
+    val calendarCompactLegend: StateFlow<Boolean> = userPreferencesRepository.calendarCompactLegend
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val calendarCompactMonth: StateFlow<Boolean> = userPreferencesRepository.calendarCompactMonth
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val sanctuaryCompactLogs: StateFlow<Boolean> = userPreferencesRepository.sanctuaryCompactLogs
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val sanctuarySectionOrder: StateFlow<String> = userPreferencesRepository.sanctuarySectionOrder
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Subjects first")
+
+    val focusShowAssets: StateFlow<Boolean> = userPreferencesRepository.focusShowAssets
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    private val _ecosystemEvents = MutableStateFlow<List<EcosystemEvent>>(emptyList())
+    val ecosystemEvents: StateFlow<List<EcosystemEvent>> = _ecosystemEvents.asStateFlow()
+
+    private fun recordEcosystemEvent(
+        category: String,
+        title: String,
+        detail: String = ""
+    ) {
+        _ecosystemEvents.update { current ->
+            val next = listOf(
+                EcosystemEvent(
+                    id = UUID.randomUUID().toString(),
+                    timestamp = System.currentTimeMillis(),
+                    category = category,
+                    title = title,
+                    detail = detail
+                )
+            ) + current
+            next.take(20)
+        }
+    }
+
+    fun setOnboardingShown() {
+        viewModelScope.launch {
+            userPreferencesRepository.setOnboardingShown()
+        }
+    }
+
+    fun setSanctuaryName(name: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setSanctuaryName(name)
+        }
+    }
+
+    fun setFocusAmbience(value: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setFocusAmbience(value)
+            if (_isFocusRunning.value) {
+                focusAmbiencePlayer.play(value)
+            }
+        }
+    }
+
+    fun setFocusDuration(minutes: Int) {
+        viewModelScope.launch {
+            userPreferencesRepository.setFocusDurationMinutes(minutes)
+            if (!_isFocusRunning.value && !_isFocusPaused.value) {
+                _focusTimeLeft.value = minutes.coerceIn(5, 180) * 60 * 1000L
+                _focusSessionDurationMillis.value = _focusTimeLeft.value
+            }
+        }
+    }
+
+    fun setReducedMotion(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setReducedMotion(enabled)
+        }
+    }
+
+    fun setTaskViewMode(mode: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setTaskViewMode(mode)
+        }
+    }
+
+    fun setTaskSortMode(mode: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setTaskSortMode(mode)
+        }
+    }
+
+    fun setTaskDensity(density: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setTaskDensity(density)
+        }
+    }
+
+    fun setHomeCompactMode(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setHomeCompactMode(enabled)
+        }
+    }
+
+    fun setHomeSummaryOrder(order: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setHomeSummaryOrder(order)
+        }
+    }
+
+    fun setDefaultOpeningScreen(routeKey: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setDefaultOpeningScreen(routeKey)
+        }
+    }
+
+    fun setRitualsShowCompleted(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setRitualsShowCompleted(enabled)
+        }
+    }
+
+    fun setRitualsDensity(density: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setRitualsDensity(density)
+        }
+    }
+
+    fun setCalendarCompactLegend(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setCalendarCompactLegend(enabled)
+        }
+    }
+
+    fun setCalendarCompactMonth(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setCalendarCompactMonth(enabled)
+        }
+    }
+
+    fun setSanctuaryCompactLogs(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setSanctuaryCompactLogs(enabled)
+        }
+    }
+
+    fun setSanctuarySectionOrder(order: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setSanctuarySectionOrder(order)
+        }
+    }
+
+    fun setFocusShowAssets(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setFocusShowAssets(enabled)
+        }
+    }
+
+    fun saveFocusPreset(name: String, subjectId: String, taskId: String?, durationMinutes: Int) {
+        val trimmed = name.trim()
+        if (trimmed.isBlank() || subjectId.isBlank()) return
+        viewModelScope.launch {
+            val next = focusPresets.value.toMutableList()
+            next.removeAll { it.name.equals(trimmed, ignoreCase = true) }
+            next.add(
+                FocusPreset(
+                    name = trimmed,
+                    subjectId = subjectId,
+                    taskId = taskId,
+                    durationMinutes = durationMinutes.coerceIn(5, 180),
+                    ambience = focusAmbience.value
+                )
+            )
+            userPreferencesRepository.saveFocusPresets(next)
+        }
+    }
+
+    fun removeFocusPreset(name: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.saveFocusPresets(
+                focusPresets.value.filterNot { it.name == name }
+            )
+        }
+    }
+
+    val state: StateFlow<AppState> = repository.appState
+        .onEach {
+            notificationService.scheduleClassAlarms(it)
+            notificationService.scheduleHabitReminders(it)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppState())
+
+    val subjects: StateFlow<List<Subject>> = repository.subjects
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val settings: StateFlow<Settings> = repository.settings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Settings())
+
+    val routine: StateFlow<Map<String, List<Period>>> = repository.routine
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val holidays: StateFlow<List<String>> = repository.holidays
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val attendance: StateFlow<Map<String, Map<String, Mark>>> = repository.marks
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val tasks: StateFlow<List<Task>> = taskRepository.allTasks
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val rituals: StateFlow<List<Ritual>> = ritualRepository.allRituals
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val ritualMarks: StateFlow<List<com.rollcall.app.data.local.RitualMarkEntity>> = ritualRepository.allMarks
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val focusSessions: StateFlow<List<FocusSession>> = focusRepository.allSessions
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val sanctuaryAssets: StateFlow<List<SanctuaryAsset>> = sanctuaryAssetRepository.allAssets
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val subjectTotals: StateFlow<Map<String, com.rollcall.app.data.SubjectTotals>> = repository.subjectTotals
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val conductedTotal: StateFlow<com.rollcall.app.data.SubjectTotals> = subjectTotals.map { totals ->
+        totals.values.fold(com.rollcall.app.data.SubjectTotals()) { acc, t ->
+            acc.attended += t.attended
+            acc.conducted += t.conducted
+            acc
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.rollcall.app.data.SubjectTotals())
+
+    val overallPct: StateFlow<Int> = conductedTotal.map {
+        pctOf(it.attended, it.conducted).toInt()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 100)
+
+    val canAffordSkip: StateFlow<Boolean> = combine(conductedTotal, settings) { total, currentSettings ->
+        if (total.conducted == 0) false
+        else (total.attended.toFloat() / total.conducted) * 100 > currentSettings.target
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val isPerfectWeek: StateFlow<Boolean> = state.map { com.rollcall.app.data.isPerfectWeek(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val harmonyScore: StateFlow<Int> = combine(subjectTotals, rituals, tasks) { totals, ritualList, taskList ->
+        val attendancePct = if (totals.isNotEmpty()) {
+            val total = totals.values.fold(com.rollcall.app.data.SubjectTotals()) { acc, t ->
+                acc.attended += t.attended
+                acc.conducted += t.conducted
+                acc
+            }
+            pctOf(total.attended, total.conducted)
+        } else 100.0
+
+        val ritualsPct = if (ritualList.isNotEmpty()) {
+            (ritualList.count { it.isDone }.toDouble() / ritualList.size) * 100
+        } else 100.0
+
+        val tasksPct = if (taskList.isNotEmpty()) {
+            (taskList.count { it.isCompleted }.toDouble() / taskList.size) * 100
+        } else 100.0
+
+        ((attendancePct + ritualsPct + tasksPct) / 3).toInt()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 100)
+
+    val currentStatus: StateFlow<NextClassStatus> = combine(state, attendance, settings) { appState, marks, currentSettings ->
+        val today = com.rollcall.app.data.todayKey()
+        val dayKey = com.rollcall.app.data.dayKeyFromDateKey(today)
+        val isHoliday = appState.holidays.contains(today)
+        val isWeekend = currentSettings.weeklyOff.contains(dayKey)
+
+        if (isHoliday || isWeekend) {
+            return@combine NextClassStatus.SanctuaryRest
+        }
+
+        val scheduledToday = appState.routine[dayKey] ?: emptyList()
+        val marksToday = marks[today] ?: emptyMap()
+        val slots = generateSlots(currentSettings)
+
+        val next = scheduledToday.filter { it.subjectId.isNotEmpty() }.find { p ->
+            !marksToday.containsKey(p.id)
+        }
+
+        if (next != null) {
+            val subject = appState.subjects.find { it.id == next.subjectId }
+            val slotIdx = scheduledToday.indexOf(next)
+            val currentSlot = slots.getOrNull(slotIdx)
+            val now = java.time.LocalTime.now()
+            val nowMins = now.hour * 60 + now.minute
+            val isActive = currentSlot != null && nowMins in currentSlot.startMinutes..currentSlot.endMinutes
+
+            NextClassStatus.Active(next, subject?.name ?: "Unknown", isActive)
+        } else {
+            NextClassStatus.SanctuaryRest
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NextClassStatus.SanctuaryRest)
+
+    private val _focusTimeLeft = MutableStateFlow(25 * 60 * 1000L)
+    val focusTimeLeft = _focusTimeLeft.asStateFlow()
+
+    private val _focusSessionDurationMillis = MutableStateFlow(25 * 60 * 1000L)
+    val focusSessionDurationMillis = _focusSessionDurationMillis.asStateFlow()
+
+    private val _isFocusRunning = MutableStateFlow(false)
+    val isFocusRunning = _isFocusRunning.asStateFlow()
+
+    private val _isFocusPaused = MutableStateFlow(false)
+    val isFocusPaused = _isFocusPaused.asStateFlow()
+
+    var focusSubjectId = ""
+    var focusTaskId: String? = null
+
+    private val _focusHeartbeat = MutableSharedFlow<Unit>()
+    val focusHeartbeat = _focusHeartbeat.asSharedFlow()
+
+    private var focusJob: kotlinx.coroutines.Job? = null
+    private var previousInterruptionFilter: Int? = null
+    private var currentFocusStartMillis: Long = 0L
+
+    fun startFocusTimer(subjectId: String, taskId: String? = null, durationMinutes: Int? = null) {
+        focusSubjectId = subjectId
+        focusTaskId = taskId
+        val sessionMinutes = (durationMinutes ?: focusDurationMinutes.value).coerceIn(5, 180)
+        _focusSessionDurationMillis.value = sessionMinutes * 60 * 1000L
+        _focusTimeLeft.value = _focusSessionDurationMillis.value
+        _isFocusPaused.value = false
+        currentFocusStartMillis = System.currentTimeMillis()
+        _isFocusRunning.value = true
+        startFocusService()
+        enableFocusDnd()
+        focusAmbiencePlayer.play(focusAmbience.value)
+
+        focusJob?.cancel()
+        focusJob = viewModelScope.launch {
+            var secondCounter = 0
+            while (_focusTimeLeft.value > 0 && _isFocusRunning.value) {
+                delay(1000L)
+                _focusTimeLeft.value -= 1000L
+                secondCounter++
+
+                if (secondCounter >= 60) {
+                    _focusHeartbeat.emit(Unit)
+                    secondCounter = 0
+                }
+            }
+            if (_focusTimeLeft.value <= 0) {
+                finishFocusSession(savePartial = true, resetTimer = true)
+            }
+        }
+    }
+
+    fun stopFocusTimer() {
+        finishFocusSession(savePartial = true, resetTimer = true)
+    }
+
+    fun pauseFocusTimer() {
+        if (!_isFocusRunning.value) return
+        _isFocusRunning.value = false
+        _isFocusPaused.value = true
+        focusJob?.cancel()
+        stopFocusService()
+        restoreFocusDnd()
+        focusAmbiencePlayer.stop()
+    }
+
+    fun resumeFocusTimer() {
+        if (!_isFocusPaused.value || _focusTimeLeft.value <= 0L) return
+        _isFocusPaused.value = false
+        _isFocusRunning.value = true
+        startFocusService()
+        enableFocusDnd()
+        focusAmbiencePlayer.play(focusAmbience.value)
+
+        focusJob?.cancel()
+        focusJob = viewModelScope.launch {
+            var secondCounter = 0
+            while (_focusTimeLeft.value > 0 && _isFocusRunning.value) {
+                delay(1000L)
+                _focusTimeLeft.value -= 1000L
+                secondCounter++
+                if (secondCounter >= 60) {
+                    _focusHeartbeat.emit(Unit)
+                    secondCounter = 0
+                }
+            }
+            if (_focusTimeLeft.value <= 0) {
+                finishFocusSession(savePartial = true, resetTimer = true)
+            }
+        }
+    }
+
+    fun toggleFocusTimer() {
+        when {
+            _isFocusRunning.value -> pauseFocusTimer()
+            _isFocusPaused.value -> resumeFocusTimer()
+            else -> startFocusTimer(focusSubjectId, focusTaskId)
+        }
+    }
+
+    private val _focusRequest = MutableSharedFlow<Pair<String, String?>>()
+    val focusRequest = _focusRequest.asSharedFlow()
+
+    private val _inkRippleTrigger = MutableSharedFlow<String>()
+    val inkRippleTrigger = _inkRippleTrigger.asSharedFlow()
+
+    private val _dangerTrigger = MutableSharedFlow<Unit>()
+    val dangerTrigger = _dangerTrigger.asSharedFlow()
+
+    fun setMark(dateKey: String, periodId: String, subjectId: String, target: String) {
+        viewModelScope.launch {
+            repository.setMark(dateKey, periodId, subjectId, target)
+            val subjectName = subjects.value.find { it.id == subjectId }?.name ?: subjectId
+            recordEcosystemEvent(
+                category = "Attendance",
+                title = "Marked $subjectName as $target",
+                detail = "$dateKey · $periodId"
+            )
+
+            // Ecological Ripples
+            if (target == "present") {
+                // Ritual Reward: Study
+                val studyRitual = rituals.value.find { it.name.contains("Study", ignoreCase = true) }
+                studyRitual?.let { ritualRepository.markRitualDone(it.id, dateKey) }
+
+                // Reward Synergy: Shield Charge on Excellent Attendance
+                val cdAfter = repository.subjectTotals.first()[subjectId]
+                if (cdAfter != null && (cdAfter.attended.toFloat() / cdAfter.conducted) * 100 > 85) {
+                    val targetRitual = rituals.value.randomOrNull()
+                    targetRitual?.let { ritualRepository.addShield(it.id) }
+                }
+            }
+
+            if (target == "absent") {
+                // Danger Haptic Trigger
+                val cdAfter = repository.subjectTotals.first()[subjectId]
+                if (cdAfter != null && (cdAfter.attended.toFloat() / cdAfter.conducted) * 100 < settings.value.target) {
+                    _dangerTrigger.emit(Unit)
+                }
+            }
+        }
+    }
+
+    fun updateMark(dateKey: String, periodId: String, subjectId: String, target: String) {
+        viewModelScope.launch {
+            repository.updateMark(dateKey, periodId, subjectId, target)
+        }
+    }
+
+    fun deleteMark(date: String, periodId: String) {
+        viewModelScope.launch {
+            repository.deleteMark(date, periodId)
+            recordEcosystemEvent("Attendance", "Removed attendance mark", "$date · $periodId")
+        }
+    }
+
+    fun markAllPresent(dateKey: String, periods: List<Period>) {
+        viewModelScope.launch {
+            repository.markAllPresent(dateKey, periods)
+            recordEcosystemEvent("Attendance", "Marked routine present", dateKey)
+        }
+    }
+
+    fun toggleOneOffHoliday(dateKey: String, isHoliday: Boolean) {
+        viewModelScope.launch {
+            repository.toggleHoliday(dateKey, isHoliday)
+            recordEcosystemEvent(
+                "Calendar",
+                if (isHoliday) "Removed holiday override" else "Added holiday override",
+                dateKey
+            )
+        }
+    }
+
+    fun addHolidayRange(startDate: String, endDate: String) {
+        viewModelScope.launch {
+            repository.addHolidayRange(startDate, endDate)
+            recordEcosystemEvent("Calendar", "Added holiday range", "$startDate to $endDate")
+        }
+    }
+
+    fun removeHoliday(dateKey: String) {
+        viewModelScope.launch {
+            repository.removeHoliday(dateKey)
+            recordEcosystemEvent("Calendar", "Removed holiday override", dateKey)
+        }
+    }
+
+    fun setWeeklyOff(day: String, isOff: Boolean) {
+        viewModelScope.launch {
+            val currentSettings = state.value.settings
+            val newWeeklyOff = currentSettings.weeklyOff.toMutableSet()
+            if (isOff) newWeeklyOff.add(day) else newWeeklyOff.remove(day)
+            repository.saveSettings(currentSettings.copy(weeklyOff = newWeeklyOff))
+            recordEcosystemEvent("Settings", if (isOff) "Added weekly off day" else "Removed weekly off day", day)
+        }
+    }
+
+    fun updateTimeGrid(dayStart: String, dayEnd: String, slotMinutes: Int) {
+        viewModelScope.launch {
+            val newSettings = state.value.settings.copy(
+                dayStart = dayStart,
+                dayEnd = dayEnd,
+                slotMinutes = slotMinutes
+            )
+            repository.saveSettings(newSettings)
+            repository.rebuildRoutine(newSettings, preserveExisting = false, state.value.routine)
+            recordEcosystemEvent("Settings", "Updated time grid", "$dayStart-$dayEnd · ${slotMinutes}m slots")
+        }
+    }
+
+    fun addSubject(name: String): String? {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return null
+        if (state.value.subjects.any { it.name.equals(trimmed, ignoreCase = true) }) return null
+        val id = UUID.randomUUID().toString().take(8)
+        viewModelScope.launch {
+            repository.addSubject(trimmed, id)
+            recordEcosystemEvent("Subjects", "Added subject", trimmed)
+        }
+        return id
+    }
+
+    fun renameSubject(subjectId: String, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            repository.renameSubject(subjectId, trimmed)
+            recordEcosystemEvent("Subjects", "Renamed subject", trimmed)
+        }
+    }
+
+    fun deleteSubject(subjectId: String) {
+        viewModelScope.launch {
+            repository.deleteSubject(subjectId)
+            recordEcosystemEvent("Subjects", "Deleted subject", subjectId)
+        }
+    }
+
+    fun assignSlot(day: String, slotIndex: Int, subjectId: String) {
+        viewModelScope.launch {
+            val periods = state.value.routine[day] ?: emptyList()
+            if (slotIndex !in periods.indices) return@launch
+            val existing = periods[slotIndex]
+            val nextSubjectId = if (existing.subjectId == subjectId) "" else subjectId
+            repository.assignSlot(day, slotIndex, periodIdFor(day, slotIndex), nextSubjectId)
+            recordEcosystemEvent("Routine", "Updated routine slot", "$day · ${slotIndex + 1}")
+        }
+    }
+
+    fun updateTarget(target: Int) {
+        viewModelScope.launch {
+            repository.saveSettings(state.value.settings.copy(target = target.coerceIn(0, 100)))
+            recordEcosystemEvent("Settings", "Changed attendance target", "$target%")
+        }
+    }
+
+    fun updateSemStart(date: String) {
+        viewModelScope.launch {
+            repository.saveSettings(state.value.settings.copy(semStart = date))
+        }
+    }
+
+    fun updateSemEnd(date: String) {
+        viewModelScope.launch {
+            repository.saveSettings(state.value.settings.copy(semEnd = date))
+        }
+    }
+
+    // ---- Tasks ----
+
+    fun addTask(
+        title: String,
+        dueDate: String,
+        dueTime: String,
+        priority: Int,
+        subjectId: String,
+        estimatedMinutes: Int = 0,
+        recurrenceInterval: String = "none"
+    ) {
+        viewModelScope.launch {
+            taskRepository.addTask(title, dueDate, dueTime, priority, subjectId, estimatedMinutes, recurrenceInterval)
+            recordEcosystemEvent("Tasks", "Added task", title)
+        }
+    }
+
+    fun updateTask(task: Task) {
+        viewModelScope.launch {
+            taskRepository.updateTask(task)
+            recordEcosystemEvent("Tasks", "Updated task", task.title)
+        }
+    }
+
+    fun toggleTaskCompletion(id: String, isCompleted: Boolean) {
+        viewModelScope.launch {
+            val task = tasks.value.find { it.id == id }
+            taskRepository.toggleTaskCompletion(id, isCompleted)
+            task?.let {
+                recordEcosystemEvent("Tasks", if (isCompleted) "Completed task" else "Reopened task", it.title)
+            }
+
+            if (isCompleted && task != null) {
+                val remainingTasks = tasks.value.filter { it.subjectId == task.subjectId && !it.isCompleted && it.id != id }
+                if (remainingTasks.isEmpty()) {
+                    _inkRippleTrigger.emit(task.subjectId)
+                }
+            }
+        }
+    }
+
+    fun deleteTask(task: Task) {
+        viewModelScope.launch {
+            taskRepository.deleteTask(task)
+            recordEcosystemEvent("Tasks", "Deleted task", task.title)
+        }
+    }
+
+    fun restoreTask(task: Task) {
+        viewModelScope.launch {
+            taskRepository.restoreTask(task)
+            recordEcosystemEvent("Tasks", "Restored task", task.title)
+        }
+    }
+
+    fun archiveTask(id: String) {
+        viewModelScope.launch {
+            taskRepository.archiveTask(id)
+            recordEcosystemEvent("Tasks", "Archived task", id)
+        }
+    }
+
+    fun unarchiveTask(id: String) {
+        viewModelScope.launch {
+            taskRepository.unarchiveTask(id)
+            recordEcosystemEvent("Tasks", "Unarchived task", id)
+        }
+    }
+
+    fun addSubtask(taskId: String, title: String) {
+        if (title.isBlank()) return
+        viewModelScope.launch {
+            taskRepository.addSubtask(taskId, title.trim())
+            recordEcosystemEvent("Tasks", "Added subtask", title.trim())
+        }
+    }
+
+    fun toggleSubtask(id: String, isCompleted: Boolean) {
+        viewModelScope.launch {
+            taskRepository.toggleSubtask(id, isCompleted)
+            recordEcosystemEvent("Tasks", if (isCompleted) "Completed subtask" else "Reopened subtask", id)
+        }
+    }
+
+    fun deleteSubtask(id: String) {
+        viewModelScope.launch {
+            taskRepository.deleteSubtask(id)
+            recordEcosystemEvent("Tasks", "Deleted subtask", id)
+        }
+    }
+
+    fun archiveCompletedTasks() {
+        viewModelScope.launch {
+            tasks.value.filter { it.isCompleted && !it.isArchived }.forEach {
+                taskRepository.archiveTask(it.id)
+            }
+        }
+    }
+
+    // ---- Rituals ----
+
+    fun addRitual(
+        name: String,
+        type: String,
+        icon: String,
+        goalText: String = "",
+        cadence: String = "daily",
+        reminderMinuteOfDay: Int = -1
+    ) {
+        viewModelScope.launch {
+            ritualRepository.addRitual(name, type, icon, goalText, cadence, reminderMinuteOfDay)
+            recordEcosystemEvent("Rituals", "Added ritual", name)
+        }
+    }
+
+    fun markRitualDone(id: String, date: String) {
+        viewModelScope.launch {
+            val isAlreadyDone = ritualMarks.value.any { it.ritualId == id && it.date == date }
+            if (isAlreadyDone) {
+                ritualRepository.unmarkRitual(id, date)
+                recordEcosystemEvent("Rituals", "Unmarked ritual", id)
+            } else {
+                ritualRepository.markRitualDone(id, date)
+                recordEcosystemEvent("Rituals", "Completed ritual", id)
+            }
+        }
+    }
+
+    fun requestFocus(subjectId: String, taskId: String? = null) {
+        viewModelScope.launch {
+            _focusRequest.emit(subjectId to taskId)
+        }
+    }
+
+    fun useRitualShield(id: String) {
+        viewModelScope.launch {
+            ritualRepository.useShield(id)
+            recordEcosystemEvent("Rituals", "Used ritual shield", id)
+        }
+    }
+
+    fun deleteRitual(ritual: Ritual) {
+        viewModelScope.launch {
+            ritualRepository.deleteRitual(ritual)
+            recordEcosystemEvent("Rituals", "Deleted ritual", ritual.name)
+        }
+    }
+
+    // ---- Focus ----
+
+    fun saveFocusSession(subjectId: String, taskId: String? = null, durationMillis: Long) {
+        viewModelScope.launch {
+            val totalBefore = focusSessions.value.sumOf { it.durationMillis }
+            focusRepository.saveSession(subjectId, taskId, durationMillis)
+            val totalAfter = totalBefore + durationMillis
+            recordEcosystemEvent(
+                "Focus",
+                "Saved focus session",
+                "${durationMillis / 60000}m"
+            )
+
+            // Ritualized Focus: Mark Study/Focus rituals
+            val studyRitual = rituals.value.find { it.name.contains("Study", ignoreCase = true) || it.name.contains("Focus", ignoreCase = true) }
+            studyRitual?.let { ritualRepository.markRitualDone(it.id, com.rollcall.app.data.todayKey()) }
+
+            // If a taskId was provided and duration > 20 mins, mark it as completed?
+            if (taskId != null && durationMillis > 20 * 60 * 1000L) {
+                toggleTaskCompletion(taskId, true)
+            }
+
+            val assetsBefore = totalBefore / 3600000
+            val assetsAfter = totalAfter / 3600000
+
+            if (assetsAfter > assetsBefore) {
+                // Determine Tier based on total hours
+                val totalHours = totalAfter / 3600000
+                val type = when {
+                    totalHours >= 100 -> "torii"
+                    totalHours >= 50 -> "bonsai"
+                    totalHours >= 10 -> "lantern"
+                    else -> "stone"
+                }
+
+                sanctuaryAssetRepository.addAsset(
+                    type = type,
+                    x = (10..90).random().toFloat() / 100f,
+                    y = (10..90).random().toFloat() / 100f
+                )
+            }
+        }
+    }
+
+    private fun finishFocusSession(savePartial: Boolean, resetTimer: Boolean) {
+        val sessionMillis = _focusSessionDurationMillis.value
+        val elapsed = (sessionMillis - _focusTimeLeft.value).coerceAtLeast(0L)
+        _isFocusRunning.value = false
+        _isFocusPaused.value = false
+        focusJob?.cancel()
+        stopFocusService()
+        restoreFocusDnd()
+        focusAmbiencePlayer.stop()
+
+        if (savePartial && elapsed > 0L) {
+            saveFocusSession(focusSubjectId, focusTaskId, elapsed)
+        }
+
+        if (resetTimer) {
+            val resetTo = focusDurationMinutes.value.coerceIn(5, 180) * 60 * 1000L
+            _focusSessionDurationMillis.value = resetTo
+            _focusTimeLeft.value = resetTo
+        }
+    }
+
+    fun getJournalEntry(date: String): Flow<JournalEntry?> {
+        return journalRepository.getEntryForDate(date)
+    }
+
+    fun saveJournalEntry(date: String, content: String) {
+        viewModelScope.launch {
+            journalRepository.saveEntry(date, content)
+        }
+    }
+
+    suspend fun exportBackupJson(): String {
+        return backupJson.encodeToString(repository.exportBackup())
+    }
+
+    suspend fun importBackupJson(raw: String) {
+        repository.importBackup(backupJson.decodeFromString(raw))
+    }
+
+    suspend fun importCalendarIcs(raw: String): Int {
+        return repository.importCalendarIcs(raw)
+    }
+
+    fun resetAttendanceData() {
+        viewModelScope.launch { repository.clearAttendanceData() }
+    }
+
+    fun resetTaskData() {
+        viewModelScope.launch { repository.clearTaskData() }
+    }
+
+    fun resetHabitData() {
+        viewModelScope.launch { repository.clearHabitData() }
+    }
+
+    fun resetFocusData() {
+        viewModelScope.launch { repository.clearFocusData() }
+    }
+
+    fun resetJournalData() {
+        viewModelScope.launch { repository.clearJournalData() }
+    }
+
+    fun resetAssetData() {
+        viewModelScope.launch { repository.clearAssetData() }
+    }
+
+    fun resetAllContent() {
+        viewModelScope.launch { repository.clearAcademicStructure() }
+    }
+
+    private fun startFocusService() {
+        val intent = android.content.Intent(appContext, FocusForegroundService::class.java)
+        ContextCompat.startForegroundService(appContext, intent)
+    }
+
+    private fun stopFocusService() {
+        appContext.stopService(android.content.Intent(appContext, FocusForegroundService::class.java))
+    }
+
+    private fun enableFocusDnd() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val notificationManager = appContext.getSystemService(NotificationManager::class.java) ?: return
+        if (!notificationManager.isNotificationPolicyAccessGranted) return
+        if (previousInterruptionFilter == null) {
+            previousInterruptionFilter = notificationManager.currentInterruptionFilter
+        }
+        notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+    }
+
+    private fun restoreFocusDnd() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val notificationManager = appContext.getSystemService(NotificationManager::class.java) ?: return
+        val previous = previousInterruptionFilter ?: return
+        if (notificationManager.isNotificationPolicyAccessGranted) {
+            notificationManager.setInterruptionFilter(previous)
+        }
+        previousInterruptionFilter = null
+    }
+}

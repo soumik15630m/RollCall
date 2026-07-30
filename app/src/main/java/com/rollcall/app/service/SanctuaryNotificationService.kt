@@ -1,0 +1,201 @@
+package com.rollcall.app.service
+
+import android.app.*
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import com.rollcall.app.MainActivity
+import com.rollcall.app.R
+import com.rollcall.app.data.dayKeyFromDateKey
+import com.rollcall.app.data.todayKey
+import com.rollcall.app.model.AppState
+import com.rollcall.app.model.Ritual
+import com.rollcall.app.model.generateSlots
+import com.rollcall.app.model.subjectName
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.Locale
+
+class SanctuaryNotificationService(private val context: Context) {
+
+    private val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+
+    init {
+        createNotificationChannels()
+    }
+
+    private fun createNotificationChannels() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val classChannel = NotificationChannel(
+                HUB_CHANNEL_ID,
+                "Sanctuary Hub",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Consolidated sanctuary alerts and reminders"
+            }
+
+            notificationManager.createNotificationChannel(classChannel)
+
+            val ritualChannel = NotificationChannel(
+                RITUAL_CHANNEL_ID,
+                "Habit Reminders",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Daily ritual and habit nudges"
+            }
+
+            notificationManager.createNotificationChannel(ritualChannel)
+        }
+    }
+
+    fun scheduleClassAlarms(state: AppState) {
+        val today = todayKey()
+        val dayKey = dayKeyFromDateKey(today)
+        val slots = generateSlots(state.settings)
+        val periods = state.routine[dayKey] ?: return
+
+        periods.forEachIndexed { idx, p ->
+            if (p.subjectId.isNotEmpty()) {
+                val slot = slots.getOrNull(idx) ?: return@forEachIndexed
+                val classTime = LocalTime.of(slot.startMinutes / 60, slot.startMinutes % 60)
+                val reminderTime = classTime.minusMinutes(5)
+
+                val now = LocalDateTime.now()
+                val alarmDateTime = LocalDateTime.of(LocalDate.now(), reminderTime)
+
+                if (alarmDateTime.isAfter(now)) {
+                    val intent = Intent(context, NotificationReceiver::class.java).apply {
+                        action = ACTION_TRIGGER_REMINDER
+                        putExtra(EXTRA_SUBJECT_NAME, state.subjectName(p.subjectId))
+                        putExtra(EXTRA_SUBJECT_ID, p.subjectId)
+                        putExtra(EXTRA_CLASS_TIME, slot.label)
+                        putExtra(EXTRA_PERIOD_ID, p.id)
+                    }
+
+                    val pendingIntent = PendingIntent.getBroadcast(
+                        context,
+                        p.id.hashCode(),
+                        intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+
+                    alarmManager.setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        alarmDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                        pendingIntent
+                    )
+                }
+            }
+        }
+    }
+
+    fun scheduleHabitReminders(state: AppState) {
+        val now = LocalDateTime.now()
+        val zone = ZoneId.systemDefault()
+
+        state.rituals.forEach { ritual ->
+            scheduleHabitReminder(ritual, now, zone)
+        }
+    }
+
+    private fun scheduleHabitReminder(ritual: Ritual, now: LocalDateTime, zone: ZoneId) {
+        if (ritual.isDone || ritual.reminderMinuteOfDay < 0) return
+
+        val cadence = ritual.cadence.lowercase(Locale.US)
+        val reminderHour = ritual.reminderMinuteOfDay / 60
+        val reminderMinute = ritual.reminderMinuteOfDay % 60
+        var reminderDateTime = now.toLocalDate().atTime(reminderHour, reminderMinute)
+        if (!reminderDateTime.isAfter(now)) {
+            reminderDateTime = reminderDateTime.plusDays(if (cadence == "weekly") 7 else 1)
+        }
+
+        val intent = Intent(context, NotificationReceiver::class.java).apply {
+            action = ACTION_TRIGGER_RITUAL_REMINDER
+            putExtra(EXTRA_RITUAL_ID, ritual.id)
+            putExtra(EXTRA_RITUAL_NAME, ritual.name)
+            putExtra(EXTRA_RITUAL_ICON, ritual.icon)
+            putExtra(EXTRA_RITUAL_GOAL, ritual.goalText)
+            putExtra(EXTRA_NOTIFICATION_ID, ritualNotificationId(ritual.id))
+        }
+
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            ritualNotificationId(ritual.id),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        alarmManager.setExactAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            reminderDateTime.atZone(zone).toInstant().toEpochMilli(),
+            pendingIntent
+        )
+    }
+
+    fun showHubAlert(
+        title: String,
+        message: String,
+        actions: List<NotificationAction> = emptyList(),
+        notificationId: Int = HUB_NOTIFICATION_ID,
+        channelId: String = HUB_CHANNEL_ID
+    ) {
+        val intent = Intent(context, MainActivity::class.java)
+        val pendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+
+        val builder = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+
+        actions.forEach { action ->
+            val actionIntent = Intent(context, NotificationReceiver::class.java).apply {
+                this.action = action.action
+                action.extras.forEach { (key, value) -> putExtra(key, value) }
+            }
+            val actionPendingIntent = PendingIntent.getBroadcast(
+                context,
+                action.hashCode(),
+                actionIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, action.label, actionPendingIntent)
+        }
+
+        notificationManager.notify(notificationId, builder.build())
+    }
+
+    data class NotificationAction(
+        val label: String,
+        val action: String,
+        val extras: Map<String, String> = emptyMap()
+    )
+
+    companion object {
+        const val HUB_CHANNEL_ID = "sanctuary_hub"
+        const val RITUAL_CHANNEL_ID = "habit_reminders"
+        const val HUB_NOTIFICATION_ID = 0
+
+        const val ACTION_TRIGGER_REMINDER = "com.rollcall.app.TRIGGER_REMINDER"
+        const val ACTION_MARK_PRESENT = "com.rollcall.app.MARK_PRESENT"
+        const val ACTION_TRIGGER_RITUAL_REMINDER = "com.rollcall.app.TRIGGER_RITUAL_REMINDER"
+        const val ACTION_MARK_RITUAL_DONE = "com.rollcall.app.MARK_RITUAL_DONE"
+        const val EXTRA_PERIOD_ID = "period_id"
+        const val EXTRA_SUBJECT_NAME = "subject_name"
+        const val EXTRA_SUBJECT_ID = "subject_id"
+        const val EXTRA_CLASS_TIME = "class_time"
+        const val EXTRA_RITUAL_ID = "ritual_id"
+        const val EXTRA_RITUAL_NAME = "ritual_name"
+        const val EXTRA_RITUAL_ICON = "ritual_icon"
+        const val EXTRA_RITUAL_GOAL = "ritual_goal"
+        const val EXTRA_NOTIFICATION_ID = "notification_id"
+
+        private fun ritualNotificationId(ritualId: String): Int = ritualId.hashCode()
+    }
+}

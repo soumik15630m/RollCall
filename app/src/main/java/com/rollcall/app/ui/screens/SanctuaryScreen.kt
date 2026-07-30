@@ -1,0 +1,260 @@
+package com.rollcall.app.ui.screens
+
+import androidx.compose.animation.*
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rollcall.app.data.dayKeyFromDateKey
+import com.rollcall.app.data.todayKey
+import com.rollcall.app.ui.sessionHeroParallax
+import com.rollcall.app.ui.components.BentoCard
+import com.rollcall.app.ui.components.SanctuaryHeader
+import com.rollcall.app.ui.theme.*
+import com.rollcall.app.viewmodel.AttendanceViewModel
+import java.time.Instant
+import java.time.ZoneId
+import java.time.LocalDate
+
+@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalLayoutApi::class)
+@Composable
+fun SanctuaryScreen(
+    viewModel: AttendanceViewModel,
+    onOpenRoutine: () -> Unit,
+    onOpenSettings: () -> Unit,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope
+) {
+    val isDark = isSystemInDarkTheme()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val compactLogs by viewModel.sanctuaryCompactLogs.collectAsStateWithLifecycle()
+    val sectionOrder by viewModel.sanctuarySectionOrder.collectAsStateWithLifecycle()
+    val ecosystemEvents by viewModel.ecosystemEvents.collectAsStateWithLifecycle()
+    var openSubjectId by remember { mutableStateOf<String?>(null) }
+    val heroModifier = with(sharedTransitionScope) {
+        Modifier.sharedElement(
+            rememberSharedContentState(key = "main-session-hero"),
+            animatedVisibilityScope = animatedVisibilityScope
+        ).sessionHeroParallax()
+    }
+
+    AnimatedContent(
+        targetState = openSubjectId,
+        transitionSpec = {
+            (fadeIn(animationSpec = spring(stiffness = Spring.StiffnessLow)) +
+             scaleIn(initialScale = 0.92f, animationSpec = spring(stiffness = Spring.StiffnessLow, dampingRatio = Spring.DampingRatioMediumBouncy)))
+                .togetherWith(fadeOut(animationSpec = spring(stiffness = Spring.StiffnessLow)))
+        },
+        label = "sanctuary_transition"
+    ) { targetId ->
+            if (targetId == null) {
+                Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                SanctuaryHeader(
+                    title = "The Sanctuary",
+                    subtitle = "Growth & Resilience",
+                    onSettingsClick = onOpenSettings,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope
+                )
+
+                Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                    BentoCard(modifier = heroModifier) {
+                        Text(
+                            text = "ECOSYSTEM STATUS",
+                            fontSize = 11.sp,
+                            letterSpacing = 1.5.sp,
+                            color = Sage,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = when {
+                                compactLogs -> "Logs are tucked away for a calmer ecosystem."
+                                sectionOrder == "Logs first" -> "Logs lead the sanctuary today."
+                                sectionOrder == "Settings first" -> "Settings come forward for quick tuning."
+                                else -> "Subjects lead with the rest of the ecosystem behind them."
+                            },
+                            fontSize = 14.sp,
+                            color = if (isDark) InkDark else Ink,
+                            fontFamily = BodyFont,
+                            lineHeight = 20.sp
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Subjects", "Logs", "Settings").forEach { label ->
+                                AssistChip(
+                                    onClick = {},
+                                    enabled = false,
+                                    label = { Text(label, fontSize = 11.sp) },
+                                    colors = AssistChipDefaults.assistChipColors(
+                                        disabledContainerColor = if (isDark) CharcoalSoft else Stone,
+                                        disabledLabelColor = if (isDark) InkDark else Ink
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    val today = todayKey()
+                    val dayKey = dayKeyFromDateKey(today)
+                    val scheduledToday = state.routine[dayKey]?.count { it.subjectId.isNotBlank() } ?: 0
+                    val markedToday = state.attendance[today]?.size ?: 0
+                    val openTasks = state.tasks.count { !it.isCompleted && !it.isArchived }
+                    val completedRituals = state.rituals.count { it.isDone }
+                    val focusSessionsToday = state.focusSessions.count {
+                        Instant.ofEpochMilli(it.timestamp)
+                            .atZone(ZoneId.systemDefault())
+                            .toLocalDate() == LocalDate.now()
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+                    BentoCard {
+                        Text(
+                            text = "ECOSYSTEM SNAPSHOT",
+                            fontSize = 11.sp,
+                            letterSpacing = 1.5.sp,
+                            color = Sage,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                "Routine $scheduledToday",
+                                "Marked $markedToday",
+                                "Tasks $openTasks",
+                                "Habits $completedRituals",
+                                "Focus $focusSessionsToday"
+                            ).forEach { chip ->
+                                AssistChip(
+                                    onClick = {},
+                                    enabled = false,
+                                    label = { Text(chip, fontSize = 11.sp) },
+                                    colors = AssistChipDefaults.assistChipColors(
+                                        disabledContainerColor = if (isDark) CharcoalSoft else Stone,
+                                        disabledLabelColor = if (isDark) InkDark else Ink
+                                    )
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = when {
+                                openTasks == 0 && completedRituals > 0 -> "The ecosystem is unusually quiet and cohesive."
+                                markedToday >= scheduledToday && scheduledToday > 0 -> "Attendance is keeping pace with today’s routine."
+                                focusSessionsToday > 0 -> "Focus work has already left a calm footprint today."
+                                else -> "The ecosystem is still gathering momentum."
+                            },
+                            fontSize = 13.sp,
+                            color = if (isDark) InkDimDark else InkDim,
+                            fontFamily = BodyFont,
+                            lineHeight = 18.sp
+                        )
+                    }
+
+                    if (ecosystemEvents.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(18.dp))
+                        BentoCard {
+                            Text(
+                                text = "RECENT ECOLOGICAL SHIFTS",
+                                fontSize = 11.sp,
+                                letterSpacing = 1.5.sp,
+                                color = Sage,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                ecosystemEvents.take(4).forEach { event ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = event.title,
+                                                fontSize = 14.sp,
+                                                color = if (isDark) InkDark else Ink,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            if (event.detail.isNotBlank()) {
+                                                Spacer(modifier = Modifier.height(2.dp))
+                                                Text(
+                                                    text = event.detail,
+                                                    fontSize = 12.sp,
+                                                    color = if (isDark) InkFaintDark else InkFaint
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = event.category.uppercase(),
+                                            fontSize = 10.sp,
+                                            letterSpacing = 1.sp,
+                                            color = Sage,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    val sections = when (sectionOrder) {
+                        "Logs first" -> listOf("logs", "subjects", "settings")
+                        "Settings first" -> listOf("settings", "subjects", "logs")
+                        else -> listOf("subjects", "logs", "settings")
+                    }
+
+                    sections.forEachIndexed { index, section ->
+                        when (section) {
+                            "subjects" -> SubjectsScreen(
+                                viewModel = viewModel,
+                                onOpenSubject = { openSubjectId = it },
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope
+                            )
+                            "logs" -> if (!compactLogs) LogsScreen(viewModel = viewModel)
+                            "settings" -> SettingsSheetContent(
+                                viewModel = viewModel,
+                                onOpenRoutine = onOpenRoutine,
+                                currentRoute = "sanctuary"
+                            )
+                        }
+
+                        if (index != sections.lastIndex) {
+                            Spacer(modifier = Modifier.height(32.dp))
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(140.dp))
+                }
+            }
+        } else {
+            SubjectDetailScreen(
+                viewModel = viewModel,
+                subjectId = targetId,
+                onBack = { openSubjectId = null },
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    }
+}

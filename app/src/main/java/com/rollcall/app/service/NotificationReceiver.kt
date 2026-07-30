@@ -1,0 +1,103 @@
+package com.rollcall.app.service
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import com.rollcall.app.data.local.RollCallDatabase
+import com.rollcall.app.data.repository.AttendanceRepository
+import com.rollcall.app.data.repository.RitualRepository
+import com.rollcall.app.data.todayKey
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+class NotificationReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val service = SanctuaryNotificationService(context)
+
+        when (intent.action) {
+            SanctuaryNotificationService.ACTION_TRIGGER_REMINDER -> {
+                val subjectName = intent.getStringExtra(SanctuaryNotificationService.EXTRA_SUBJECT_NAME) ?: return
+                val classTime = intent.getStringExtra(SanctuaryNotificationService.EXTRA_CLASS_TIME) ?: return
+                val periodId = intent.getStringExtra(SanctuaryNotificationService.EXTRA_PERIOD_ID) ?: return
+                val subjectId = intent.getStringExtra(SanctuaryNotificationService.EXTRA_SUBJECT_ID) ?: ""
+
+                service.showHubAlert(
+                    title = "Class Starting Soon",
+                    message = "$subjectName at $classTime",
+                    actions = listOf(
+                        SanctuaryNotificationService.NotificationAction(
+                            label = "Mark Present",
+                            action = SanctuaryNotificationService.ACTION_MARK_PRESENT,
+                            extras = mapOf(
+                                SanctuaryNotificationService.EXTRA_PERIOD_ID to periodId,
+                                SanctuaryNotificationService.EXTRA_SUBJECT_ID to subjectId
+                            )
+                        )
+                    )
+                )
+            }
+
+            SanctuaryNotificationService.ACTION_MARK_PRESENT -> {
+                val periodId = intent.getStringExtra(SanctuaryNotificationService.EXTRA_PERIOD_ID) ?: return
+                val subjectId = intent.getStringExtra(SanctuaryNotificationService.EXTRA_SUBJECT_ID) ?: return
+
+                val dao = RollCallDatabase.getDatabase(context).attendanceDao()
+                val repository = AttendanceRepository(dao)
+
+                CoroutineScope(Dispatchers.IO).launch {
+                    val today = todayKey()
+                    repository.setMark(today, periodId, subjectId, "present")
+
+                    // Dismiss hub
+                    val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+                    notificationManager.cancel(SanctuaryNotificationService.HUB_NOTIFICATION_ID)
+                }
+            }
+
+            SanctuaryNotificationService.ACTION_TRIGGER_RITUAL_REMINDER -> {
+                val ritualId = intent.getStringExtra(SanctuaryNotificationService.EXTRA_RITUAL_ID) ?: return
+                val ritualName = intent.getStringExtra(SanctuaryNotificationService.EXTRA_RITUAL_NAME) ?: "Habit"
+                val ritualIcon = intent.getStringExtra(SanctuaryNotificationService.EXTRA_RITUAL_ICON) ?: "✨"
+                val ritualGoal = intent.getStringExtra(SanctuaryNotificationService.EXTRA_RITUAL_GOAL).orEmpty()
+                val notificationId = intent.getIntExtra(
+                    SanctuaryNotificationService.EXTRA_NOTIFICATION_ID,
+                    ritualId.hashCode()
+                )
+
+                service.showHubAlert(
+                    title = "$ritualIcon $ritualName",
+                    message = ritualGoal.ifBlank { "Time to keep the streak alive." },
+                    actions = listOf(
+                        SanctuaryNotificationService.NotificationAction(
+                            label = "Mark Done",
+                            action = SanctuaryNotificationService.ACTION_MARK_RITUAL_DONE,
+                            extras = mapOf(
+                                SanctuaryNotificationService.EXTRA_RITUAL_ID to ritualId,
+                                SanctuaryNotificationService.EXTRA_NOTIFICATION_ID to notificationId.toString()
+                            )
+                        )
+                    ),
+                    notificationId = notificationId,
+                    channelId = SanctuaryNotificationService.RITUAL_CHANNEL_ID
+                )
+            }
+
+            SanctuaryNotificationService.ACTION_MARK_RITUAL_DONE -> {
+                val ritualId = intent.getStringExtra(SanctuaryNotificationService.EXTRA_RITUAL_ID) ?: return
+                val notificationId = intent.getStringExtra(SanctuaryNotificationService.EXTRA_NOTIFICATION_ID)
+                    ?.toIntOrNull()
+                    ?: ritualId.hashCode()
+
+                val dao = RollCallDatabase.getDatabase(context).attendanceDao()
+                val repository = RitualRepository(dao)
+
+                CoroutineScope(Dispatchers.IO).launch {
+                    repository.markRitualDone(ritualId, todayKey())
+                    val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+                    notificationManager.cancel(notificationId)
+                }
+            }
+        }
+    }
+}

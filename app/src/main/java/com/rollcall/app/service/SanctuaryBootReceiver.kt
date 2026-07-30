@@ -1,0 +1,27 @@
+package com.rollcall.app.service
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import com.rollcall.app.data.local.RollCallDatabase
+import com.rollcall.app.data.repository.AttendanceRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+class SanctuaryBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            val db = RollCallDatabase.getDatabase(context)
+            val repository = AttendanceRepository(db.attendanceDao())
+            val notificationService = SanctuaryNotificationService(context)
+
+            CoroutineScope(Dispatchers.IO).launch {
+                val state = repository.appState.first()
+                notificationService.scheduleClassAlarms(state)
+                notificationService.scheduleHabitReminders(state)
+            }
+        }
+    }
+}

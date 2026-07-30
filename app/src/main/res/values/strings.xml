@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">Roll Call</string>
+    <string name="widget_quick_mark_desc">Mark today\'s classes present, absent, or no-class right from your home screen.</string>
+    <string name="widget_subjects_desc">Attendance percentage and skips-left for every subject.</string>
+    <string name="widget_calendar_desc">The same colour-coded month calendar as the app.</string>
+
+    <!-- Tab Labels -->
+    <string name="tab_home">Home</string>
+    <string name="tab_today">Today</string>
+    <string name="tab_calendar">Calendar</string>
+    <string name="tab_subjects">Subjects</string>
+    <string name="tab_logs">Logs</string>
+    <string name="tab_tasks">Tasks</string>
+    <string name="tab_focus">Focus</string>
+    <string name="tab_rituals">Rituals</string>
+    <string name="tab_sanctuary">Sanctuary</string>
+
+    <!-- UI Text -->
+    <string name="attendance_ledger">ATTENDANCE LEDGER</string>
+    <string name="mark_all_present">Mark all present</string>
+    <string name="day_off">Day off</string>
+    <string name="no_classes_today">No classes scheduled today.</string>
+    <string name="day_marked_off">Marked as a day off \u2014 nothing counted today.</string>
+    <string name="no_classes_scheduled">No classes scheduled today.</string>
+    <string name="unnamed_subject">Unnamed Subject</string>
+    <string name="subjects_title">Subjects</string>
+    <string name="subjects_subtitle">Tap a subject for the full breakdown</string>
+    <string name="no_attendance_recorded">No attendance recorded yet \u2014 mark a few classes on Today first.</string>
+    <string name="present">PRESENT</string>
+    <string name="absent">ABSENT</string>
+    <string name="noclass">NO CLASS</string>
+    <string name="left">LEFT</string>
+</resources>

@@ -1,0 +1,85 @@
+package com.rollcall.app.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import com.rollcall.app.data.DayCellStatus
+import com.rollcall.app.data.SubjectDayStatus
+import com.rollcall.app.data.Tone
+
+// Calm Utility (Japandi) Palette
+val Oatmeal = Color(0xFFF2F0EA)
+val Stone = Color(0xFFE5E2D9)
+val Charcoal = Color(0xFF1C1C1E)
+val CharcoalSoft = Color(0xFF2C2C2E)
+
+val Sage = Color(0xFF889E81)
+val SageSoft = Color(0xFFE3E8E1)
+val Terracotta = Color(0xFFC28E7E)
+val TerracottaSoft = Color(0xFFF4E9E5)
+val Slate = Color(0xFF747B88)
+val SlateSoft = Color(0xFFE8E9EB)
+val Sand = Color(0xFFD2B48C)
+val SandSoft = Color(0xFFF5F0E6)
+
+val GoldLeaf = androidx.compose.ui.graphics.Brush.linearGradient(
+    colors = listOf(Color(0xFFD4AF37), Color(0xFFF9E272), Color(0xFFD4AF37))
+)
+
+val DarkBackdrop = Brush.verticalGradient(
+    colors = listOf(
+        Color(0xFF101012),
+        Color(0xFF17171A),
+        Color(0xFF202024)
+    )
+)
+
+// Functional Aliases (will be used by the theme)
+val Ink = Color(0xFF2D2D2D)
+val InkDim = Color(0xFF2D2D2D).copy(alpha = 0.6f)
+val InkFaint = Color(0xFF2D2D2D).copy(alpha = 0.32f)
+
+// Dark Mode Variants
+val InkDark = Color(0xFFECE7DC)
+val InkDimDark = Color(0xFFECE7DC).copy(alpha = 0.6f)
+val InkFaintDark = Color(0xFFECE7DC).copy(alpha = 0.32f)
+
+fun Tone.toColor(): Color = when (this) {
+    Tone.PRESENT -> Sage
+    Tone.WARN -> Sand
+    Tone.ABSENT -> Terracotta
+    Tone.NEUTRAL -> Slate
+}
+
+fun DayCellStatus.fillColor(isDark: Boolean): Color = when (this) {
+    DayCellStatus.PRESENT -> if (isDark) Sage.copy(alpha = 0.2f) else SageSoft
+    DayCellStatus.ABSENT -> if (isDark) Terracotta.copy(alpha = 0.2f) else TerracottaSoft
+    DayCellStatus.VOID -> if (isDark) Slate.copy(alpha = 0.2f) else SlateSoft
+    DayCellStatus.MIXED -> if (isDark) Sand.copy(alpha = 0.2f) else SandSoft
+    else -> Color.Transparent
+}
+
+fun DayCellStatus.textColor(): Color = when (this) {
+    DayCellStatus.PRESENT -> Sage
+    DayCellStatus.ABSENT -> Terracotta
+    DayCellStatus.VOID -> Slate
+    DayCellStatus.MIXED -> Sand
+    DayCellStatus.HOLIDAY -> Sand
+    DayCellStatus.PENDING -> Slate
+    DayCellStatus.BLANK -> Slate
+}
+
+fun SubjectDayStatus.fillColor(isDark: Boolean): Color = when (this) {
+    SubjectDayStatus.PRESENT -> if (isDark) Sage.copy(alpha = 0.2f) else SageSoft
+    SubjectDayStatus.ABSENT -> if (isDark) Terracotta.copy(alpha = 0.2f) else TerracottaSoft
+    SubjectDayStatus.VOID -> if (isDark) Slate.copy(alpha = 0.2f) else SlateSoft
+    else -> Color.Transparent
+}
+
+fun SubjectDayStatus.textColor(): Color = when (this) {
+    SubjectDayStatus.PRESENT -> Sage
+    SubjectDayStatus.ABSENT -> Terracotta
+    SubjectDayStatus.VOID -> Slate
+    SubjectDayStatus.HOLIDAY -> Sand
+    SubjectDayStatus.PENDING -> Slate
+    SubjectDayStatus.NOT_SCHEDULED -> Slate
+}
