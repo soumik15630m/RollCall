@@ -38,14 +38,15 @@ val DarkBackdrop = Brush.verticalGradient(
 )
 
 // Functional Aliases (will be used by the theme)
+// Dim/faint alphas raised for WCAG AA legibility of secondary text (was 0.6 / 0.32).
 val Ink = Color(0xFF2D2D2D)
-val InkDim = Color(0xFF2D2D2D).copy(alpha = 0.6f)
-val InkFaint = Color(0xFF2D2D2D).copy(alpha = 0.32f)
+val InkDim = Color(0xFF2D2D2D).copy(alpha = 0.72f)
+val InkFaint = Color(0xFF2D2D2D).copy(alpha = 0.55f)
 
 // Dark Mode Variants
 val InkDark = Color(0xFFECE7DC)
-val InkDimDark = Color(0xFFECE7DC).copy(alpha = 0.6f)
-val InkFaintDark = Color(0xFFECE7DC).copy(alpha = 0.32f)
+val InkDimDark = Color(0xFFECE7DC).copy(alpha = 0.72f)
+val InkFaintDark = Color(0xFFECE7DC).copy(alpha = 0.55f)
 
 /**
  * Theme-aware semantic tokens. These replace the ~200 hand-written

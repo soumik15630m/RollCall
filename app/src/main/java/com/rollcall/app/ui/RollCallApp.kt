@@ -238,19 +238,6 @@ fun RollCallApp() {
                 }
             }
         }
-        var previousMainRoute by remember { mutableStateOf<String?>(currentMainRoute) }
-        var handoffPulse by remember { mutableStateOf(0) }
-        var handoffDirection by remember { mutableStateOf(AnimatedContentTransitionScope.SlideDirection.Left) }
-
-        LaunchedEffect(currentMainRoute) {
-            if (currentMainRoute != null && currentMainRoute != previousMainRoute) {
-                handoffDirection = sessionDirection(previousMainRoute, currentMainRoute)
-                handoffPulse += 1
-                previousMainRoute = currentMainRoute
-                kotlinx.coroutines.delay(160)
-                if (handoffPulse > 0) handoffPulse = 0
-            }
-        }
 
         CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
             CompositionLocalProvider(LocalSessionSwipeOffset provides swipeOffsetState) {
@@ -270,7 +257,9 @@ fun RollCallApp() {
                                     if (isDark) Modifier.background(DarkBackdrop)
                                     else Modifier.background(MaterialTheme.colorScheme.background)
                                 )
-                                .padding(bottom = innerPadding.calculateBottomPadding())
+                                // Intentionally NOT consuming the bottom inset: content flows full-height
+                                // beneath the translucent floating island (each screen adds its own bottom
+                                // spacer so the last items clear it).
                                 .nestedScroll(pullToSearch)
                                 .graphicsLayer {
                                     val o = swipeOffset.value
@@ -358,11 +347,6 @@ fun RollCallApp() {
                                 GoldenHaze()
                             }
 
-                            SessionHandoffVeil(
-                                pulse = handoffPulse,
-                                direction = handoffDirection
-                            )
-
                             if (swipePreviewRoute != null) {
                                 SwipePreviewBanner(
                                     route = swipePreviewRoute!!,
@@ -420,62 +404,6 @@ fun RollCallApp() {
 
 }
 
-}
-
-@Composable
-private fun SessionHandoffVeil(
-    pulse: Int,
-    direction: AnimatedContentTransitionScope.SlideDirection
-) {
-    val visible = pulse > 0
-    val alpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(220, easing = CalmMotion.EaseSoft),
-        label = "session_handoff_alpha"
-    )
-    if (!visible && alpha <= 0.01f) return
-
-    val edgeBrush = when (direction) {
-        AnimatedContentTransitionScope.SlideDirection.Left -> Brush.horizontalGradient(
-            listOf(
-                Sage.copy(alpha = 0.18f),
-                Color.Transparent,
-                Color.Transparent
-            )
-        )
-        AnimatedContentTransitionScope.SlideDirection.Right -> Brush.horizontalGradient(
-            listOf(
-                Color.Transparent,
-                Color.Transparent,
-                Sage.copy(alpha = 0.18f)
-            )
-        )
-        else -> Brush.radialGradient(
-            listOf(Sage.copy(alpha = 0.14f), Color.Transparent)
-        )
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .alpha(alpha)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.04f))
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .size(240.dp)
-                .graphicsLayer {
-                    scaleX = 1f + (0.04f * alpha)
-                    scaleY = 1f + (0.04f * alpha)
-                }
-                .background(edgeBrush, CircleShape)
-        )
-    }
 }
 
 @Composable
@@ -813,7 +741,9 @@ private fun FloatingIsland(
     ) {
         Surface(
             shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+            // Translucent "frosted glass" so screen content reads faintly through the island
+            // as it scrolls beneath it, rather than hitting an opaque bar.
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
             tonalElevation = 12.dp,
             shadowElevation = if (isDark) 0.dp else 8.dp,
             modifier = Modifier
