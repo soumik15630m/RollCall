@@ -302,6 +302,7 @@ fun RollCallApp() {
                                             }
                                         }
                                         if (axis == 1) {
+                                            var committed = false
                                             if (!showSearch && !showSettingsSheet) {
                                                 val route = currentMainRoute
                                                 val nextRoute = route?.let {
@@ -312,11 +313,15 @@ fun RollCallApp() {
                                                 if (route != null && kotlin.math.abs(dragTotal) >= 120f && nextRoute != null && nextRoute != route) {
                                                     SanctuaryHaptics.tick(haptic)
                                                     navigateTo(navController, nextRoute)
+                                                    committed = true
                                                 }
                                             }
                                             swipePreviewRoute = null
                                             scope.launch {
-                                                swipeOffset.animateTo(0f, tween(220, easing = CalmMotion.EaseSoft))
+                                                // On commit, snap the offset away instantly so only the screen
+                                                // transition plays (no double motion). On cancel, ease back.
+                                                if (committed) swipeOffset.snapTo(0f)
+                                                else swipeOffset.animateTo(0f, tween(220, easing = CalmMotion.EaseSoft))
                                             }
                                         }
                                     }
@@ -862,12 +867,15 @@ private fun openingRouteFor(routeKey: String): String = when (routeKey) {
 }
 
 private fun navigateTo(navController: NavHostController, route: String) {
-    if (navController.currentDestination?.route != route) {
-        navController.navigate(route) {
-            popUpTo(navController.graph.startDestinationId) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
+    // `route` may be a registered pattern (e.g. Tasks' "tasks?subjectId={subjectId}") used
+    // as the session identity. Compare by pattern, but navigate to a *filled* route so we
+    // never try to navigate to an unresolved "{subjectId}" placeholder (which crashes).
+    if (navController.currentDestination?.route == route) return
+    val target = if (route == Screen.Tasks.route) Screen.Tasks.routeFor() else route
+    navController.navigate(target) {
+        popUpTo(navController.graph.startDestinationId) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }
 
