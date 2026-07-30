@@ -1,5 +1,7 @@
 package com.rollcall.app.service
 
+import com.rollcall.app.model.AttendanceStatus
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -47,7 +49,7 @@ class NotificationReceiver : BroadcastReceiver() {
 
                 CoroutineScope(Dispatchers.IO).launch {
                     val today = todayKey()
-                    repository.setMark(today, periodId, subjectId, "present")
+                    repository.setMark(today, periodId, subjectId, AttendanceStatus.PRESENT)
 
                     // Dismiss hub
                     val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager

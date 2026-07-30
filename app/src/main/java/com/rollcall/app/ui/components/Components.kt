@@ -1,5 +1,7 @@
 package com.rollcall.app.ui.components
 
+import com.rollcall.app.model.AttendanceStatus
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -349,7 +351,7 @@ fun BentoCard(
 }
 
 @Composable
-fun PanControl(status: String, onSet: (String) -> Unit) {
+fun PanControl(status: AttendanceStatus?, onSet: (AttendanceStatus) -> Unit) {
     val haptic = LocalHapticFeedback.current
     val isDark = isSystemInDarkTheme()
 
@@ -359,38 +361,38 @@ fun PanControl(status: String, onSet: (String) -> Unit) {
             .background(colors.surfaceMuted.copy(alpha = 0.5f))
             .padding(4.dp)
             .semantics {
-                contentDescription = "Attendance marking: currently $status"
+                contentDescription = "Attendance marking: currently ${status?.key ?: "unmarked"}"
                 role = Role.RadioButton
                 customActions = listOf(
                     CustomAccessibilityAction("Mark as Present") {
                         SanctuaryHaptics.success(haptic)
-                        onSet("present")
+                        onSet(AttendanceStatus.PRESENT)
                         true
                     },
                     CustomAccessibilityAction("Mark as Absent") {
                         SanctuaryHaptics.cost(haptic)
-                        onSet("absent")
+                        onSet(AttendanceStatus.ABSENT)
                         true
                     },
                     CustomAccessibilityAction("Mark as No Class") {
                         SanctuaryHaptics.neutral(haptic)
-                        onSet("noclass")
+                        onSet(AttendanceStatus.NOCLASS)
                         true
                     }
                 )
             }
     ) {
-        PanSegment("P", status == "present", Sage) {
+        PanSegment("P", status == AttendanceStatus.PRESENT, Sage) {
             SanctuaryHaptics.success(haptic)
-            onSet("present")
+            onSet(AttendanceStatus.PRESENT)
         }
-        PanSegment("A", status == "absent", Terracotta) {
+        PanSegment("A", status == AttendanceStatus.ABSENT, Terracotta) {
             SanctuaryHaptics.cost(haptic)
-            onSet("absent")
+            onSet(AttendanceStatus.ABSENT)
         }
-        PanSegment("N", status == "noclass", Slate) {
+        PanSegment("N", status == AttendanceStatus.NOCLASS, Slate) {
             SanctuaryHaptics.neutral(haptic)
-            onSet("noclass")
+            onSet(AttendanceStatus.NOCLASS)
         }
     }
 }

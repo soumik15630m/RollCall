@@ -1,5 +1,7 @@
 package com.rollcall.app.widget
 
+import com.rollcall.app.model.AttendanceStatus
+
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -56,7 +58,7 @@ class QuickMarkWidget : GlanceAppWidget() {
             target = settingsEntity.target,
             weeklyOff = try { Json.decodeFromString(settingsEntity.weeklyOffJson) } catch(e: Exception) { setOf("Sat", "Sun") }
         )
-        val marks = dao.getAllMarks().first().groupBy { it.date }.mapValues { e -> e.value.associate { it.periodId to com.rollcall.app.model.Mark(it.status, it.subjectId) } }
+        val marks = dao.getAllMarks().first().groupBy { it.date }.mapValues { e -> e.value.mapNotNull { m -> com.rollcall.app.model.AttendanceStatus.fromKey(m.status)?.let { s -> m.periodId to com.rollcall.app.model.Mark(s, m.subjectId) } }.toMap() }
         val holidays = dao.getAllHolidays().first().map { it.date }
 
         val state = AppState(subjects, routine, settings, holidays, marks)
@@ -95,7 +97,7 @@ private fun QuickMarkContent(state: AppState) {
             Text("No classes today", style = TextStyle(color = ColorProvider(InkFaintDark), fontSize = 12.sp))
         } else {
             periods.forEach { p ->
-                val status = marks[p.id]?.status ?: "unmarked"
+                val status = marks[p.id]?.status
                 Row(
                     modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp),
                     verticalAlignment = Alignment.Vertical.CenterVertically
@@ -115,7 +117,7 @@ private fun QuickMarkContent(state: AppState) {
 }
 
 @Composable
-private fun MiniPan(dateKey: String, period: Period, currentStatus: String) {
+private fun MiniPan(dateKey: String, period: Period, currentStatus: AttendanceStatus?) {
     Row {
         MiniSeg("P", "present", currentStatus, dateKey, period, Sage)
         Spacer(modifier = GlanceModifier.width(3.dp))
@@ -126,8 +128,8 @@ private fun MiniPan(dateKey: String, period: Period, currentStatus: String) {
 }
 
 @Composable
-private fun MiniSeg(label: String, value: String, current: String, dateKey: String, period: Period, activeColor: Color) {
-    val active = current == value
+private fun MiniSeg(label: String, value: String, current: AttendanceStatus?, dateKey: String, period: Period, activeColor: Color) {
+    val active = current?.key == value
     Box(
         modifier = GlanceModifier
             .size(22.dp, 22.dp)

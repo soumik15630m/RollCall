@@ -23,10 +23,33 @@ data class Period(
     val subjectId: String
 )
 
+/** Attendance outcome for one period. Persisted as its [key] string in the DB and backups. */
+enum class AttendanceStatus(val key: String) {
+    PRESENT("present"),
+    ABSENT("absent"),
+    NOCLASS("noclass");
+
+    companion object {
+        /** Null for unknown/legacy values so callers can skip rather than crash. */
+        fun fromKey(key: String?): AttendanceStatus? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** Task importance. Persisted as its [level] int (0/1/2) in the DB. */
+enum class TaskPriority(val level: Int) {
+    LOW(0),
+    MEDIUM(1),
+    HIGH(2);
+
+    companion object {
+        fun fromLevel(level: Int): TaskPriority = entries.firstOrNull { it.level == level } ?: MEDIUM
+    }
+}
+
 @Serializable
 @Immutable
 data class Mark(
-    val status: String, // "present" | "absent" | "noclass"
+    val status: AttendanceStatus,
     val subjectId: String
 )
 
@@ -65,7 +88,7 @@ data class Task(
     val title: String,
     val dueDate: String,
     val dueTime: String = "",
-    val priority: Int,
+    val priority: TaskPriority,
     val subjectId: String,
     val isCompleted: Boolean,
     val isArchived: Boolean = false,

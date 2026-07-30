@@ -1,6 +1,7 @@
 package com.rollcall.app.data
 
 import com.rollcall.app.model.AppState
+import com.rollcall.app.model.AttendanceStatus
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -75,14 +76,14 @@ fun computeConducted(state: AppState): ConductedResult {
             if (sid.isEmpty()) continue
             val t = bySubjectId.getOrPut(sid) { SubjectTotals() }
             when (mark.status) {
-                "noclass" -> {
+                AttendanceStatus.NOCLASS -> {
                     t.noclass++; total.noclass++
                 }
-                "present" -> {
+                AttendanceStatus.PRESENT -> {
                     t.present++; t.conducted++; t.attended++
                     total.present++; total.conducted++; total.attended++
                 }
-                "absent" -> {
+                AttendanceStatus.ABSENT -> {
                     t.absent++; t.conducted++
                     total.absent++; total.conducted++
                 }
@@ -235,7 +236,7 @@ fun isPerfectWeek(state: AppState): Boolean {
         val marks = state.attendance[date] ?: return false // Missing marks for a scheduled day
         for (p in scheduled) {
             val mark = marks[p.id] ?: return false // Unmarked class
-            if (mark.status == "absent") return false
+            if (mark.status == AttendanceStatus.ABSENT) return false
         }
     }
     return true
@@ -251,12 +252,12 @@ fun dayAggregateStatus(state: AppState, dateKey: String): DayCellStatus {
     val today = todayKey()
     if (dateKey > today) return DayCellStatus.PENDING
     val marks = state.attendance[dateKey] ?: return DayCellStatus.PENDING
-    val countable = periods.mapNotNull { marks[it.id]?.status }.filter { it == "present" || it == "absent" }
-    val allVoid = periods.isNotEmpty() && periods.all { marks[it.id]?.status == "noclass" }
+    val countable = periods.mapNotNull { marks[it.id]?.status }.filter { it == AttendanceStatus.PRESENT || it == AttendanceStatus.ABSENT }
+    val allVoid = periods.isNotEmpty() && periods.all { marks[it.id]?.status == AttendanceStatus.NOCLASS }
     if (allVoid) return DayCellStatus.VOID
     if (countable.isEmpty()) return DayCellStatus.PENDING
-    val allPresent = countable.all { it == "present" }
-    val allAbsent = countable.all { it == "absent" }
+    val allPresent = countable.all { it == AttendanceStatus.PRESENT }
+    val allAbsent = countable.all { it == AttendanceStatus.ABSENT }
     return when {
         allPresent -> DayCellStatus.PRESENT
         allAbsent -> DayCellStatus.ABSENT
@@ -275,9 +276,8 @@ fun subjectStatusForDate(state: AppState, subjectId: String, dateKey: String): S
     if (dateKey > today) return SubjectDayStatus.PENDING
     val mark = state.attendance[dateKey]?.get(period.id) ?: return SubjectDayStatus.PENDING
     return when (mark.status) {
-        "present" -> SubjectDayStatus.PRESENT
-        "absent" -> SubjectDayStatus.ABSENT
-        "noclass" -> SubjectDayStatus.VOID
-        else -> SubjectDayStatus.PENDING
+        AttendanceStatus.PRESENT -> SubjectDayStatus.PRESENT
+        AttendanceStatus.ABSENT -> SubjectDayStatus.ABSENT
+        AttendanceStatus.NOCLASS -> SubjectDayStatus.VOID
     }
 }

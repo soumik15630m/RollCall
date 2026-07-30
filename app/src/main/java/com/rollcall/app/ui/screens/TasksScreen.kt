@@ -1,5 +1,7 @@
 package com.rollcall.app.ui.screens
 
+import com.rollcall.app.model.TaskPriority
+
 import com.rollcall.app.ui.theme.colors
 
 import androidx.compose.animation.AnimatedVisibility
@@ -537,7 +539,7 @@ private fun TaskItem(
 ) {
     val isDark = isSystemInDarkTheme()
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val isUrgent = task.priority == 2 && !task.isCompleted
+    val isUrgent = task.priority == TaskPriority.HIGH && !task.isCompleted
     var subtasksExpanded by remember(task.id, density) {
         mutableStateOf(task.subtasks.isNotEmpty() && density != "Compact")
     }
@@ -841,7 +843,7 @@ data class TaskDraft(
     val subjectId: String,
     val dueDate: String,
     val dueTime: String,
-    val priority: Int,
+    val priority: TaskPriority,
     val estimatedMinutes: Int,
     val recurrenceInterval: String
 )
@@ -863,7 +865,7 @@ fun TaskEditorDialog(
         subjectId = initialSubjectId.ifBlank { subjects.firstOrNull()?.id ?: "" },
         dueDate = LocalDate.now().toString(),
         dueTime = "",
-        priority = 1,
+        priority = TaskPriority.MEDIUM,
         estimatedMinutes = 0,
         recurrenceInterval = "none"
     )
@@ -920,7 +922,7 @@ fun TaskEditorDialog(
                 )
                 Text("Priority")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0 to "Low", 1 to "Medium", 2 to "High").forEach { (value, label) ->
+                    listOf(TaskPriority.LOW to "Low", TaskPriority.MEDIUM to "Medium", TaskPriority.HIGH to "High").forEach { (value, label) ->
                         FilterPill(label = label, active = priority == value, onClick = { priority = value })
                     }
                 }

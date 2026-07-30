@@ -1,5 +1,7 @@
 package com.rollcall.app.widget
 
+import com.rollcall.app.model.AttendanceStatus
+
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,7 +48,7 @@ class SubjectsWidget : GlanceAppWidget() {
             target = settingsEntity.target,
             weeklyOff = try { Json.decodeFromString(settingsEntity.weeklyOffJson) } catch(e: Exception) { setOf("Sat", "Sun") }
         )
-        val marks = dao.getAllMarks().first().groupBy { it.date }.mapValues { e -> e.value.associate { it.periodId to com.rollcall.app.model.Mark(it.status, it.subjectId) } }
+        val marks = dao.getAllMarks().first().groupBy { it.date }.mapValues { e -> e.value.mapNotNull { m -> com.rollcall.app.model.AttendanceStatus.fromKey(m.status)?.let { s -> m.periodId to com.rollcall.app.model.Mark(s, m.subjectId) } }.toMap() }
         val holidays = dao.getAllHolidays().first().map { it.date }
 
         val state = AppState(subjects, routine, settings, holidays, marks)

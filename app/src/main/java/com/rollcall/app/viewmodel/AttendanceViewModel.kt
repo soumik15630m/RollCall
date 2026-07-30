@@ -491,18 +491,18 @@ class AttendanceViewModel @Inject constructor(
     private val _dangerTrigger = MutableSharedFlow<Unit>()
     val dangerTrigger = _dangerTrigger.asSharedFlow()
 
-    fun setMark(dateKey: String, periodId: String, subjectId: String, target: String) {
+    fun setMark(dateKey: String, periodId: String, subjectId: String, target: AttendanceStatus) {
         viewModelScope.launch {
             repository.setMark(dateKey, periodId, subjectId, target)
             val subjectName = subjects.value.find { it.id == subjectId }?.name ?: subjectId
             recordEcosystemEvent(
                 category = "Attendance",
-                title = "Marked $subjectName as $target",
+                title = "Marked $subjectName as ${target.key}",
                 detail = "$dateKey · $periodId"
             )
 
             // Ecological Ripples
-            if (target == "present") {
+            if (target == AttendanceStatus.PRESENT) {
                 // Ritual Reward: Study
                 val studyRitual = rituals.value.find { it.name.contains("Study", ignoreCase = true) }
                 studyRitual?.let { ritualRepository.markRitualDone(it.id, dateKey) }
@@ -515,7 +515,7 @@ class AttendanceViewModel @Inject constructor(
                 }
             }
 
-            if (target == "absent") {
+            if (target == AttendanceStatus.ABSENT) {
                 // Danger Haptic Trigger
                 val cdAfter = repository.subjectTotals.first()[subjectId]
                 if (cdAfter != null && (cdAfter.attended.toFloat() / cdAfter.conducted) * 100 < settings.value.target) {
@@ -525,7 +525,7 @@ class AttendanceViewModel @Inject constructor(
         }
     }
 
-    fun updateMark(dateKey: String, periodId: String, subjectId: String, target: String) {
+    fun updateMark(dateKey: String, periodId: String, subjectId: String, target: AttendanceStatus) {
         viewModelScope.launch {
             repository.updateMark(dateKey, periodId, subjectId, target)
         }
@@ -657,7 +657,7 @@ class AttendanceViewModel @Inject constructor(
         title: String,
         dueDate: String,
         dueTime: String,
-        priority: Int,
+        priority: TaskPriority,
         subjectId: String,
         estimatedMinutes: Int = 0,
         recurrenceInterval: String = "none"

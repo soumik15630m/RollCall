@@ -1,5 +1,7 @@
 package com.rollcall.app.ui.screens
 
+import com.rollcall.app.model.AttendanceStatus
+
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -134,7 +136,7 @@ fun TodayScreen(
 
                 itemsIndexed(allSlotsToday, key = { _, p -> p.id }) { idx, p ->
                     if (p.subjectId.isEmpty()) return@itemsIndexed
-                    val status = marks[p.id]?.status ?: "unmarked"
+                    val status = marks[p.id]?.status
                     val timeLabel = slots.getOrNull(idx)?.label ?: ""
 
                     val subjectName = remember(subjects, p.subjectId) {

@@ -1,5 +1,7 @@
 package com.rollcall.app.ui.screens
 
+import com.rollcall.app.model.AttendanceStatus
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -443,25 +445,25 @@ private fun DateDetailSheetContent(state: AppState, dateKey: String, viewModel: 
         allSlotsThatDay.forEachIndexed { idx, period ->
             if (period.subjectId.isEmpty()) return@forEachIndexed
             val slot = slots.getOrNull(idx) ?: return@forEachIndexed
-            val status = marks[period.id]?.status ?: "unmarked"
+            val status = marks[period.id]?.status
             add(
                 AgendaItem(
                     sortMinutes = slot.startMinutes,
                     label = slot.label,
                     title = state.subjectName(period.subjectId),
                     detail = when (status) {
-                        "present" -> "Attendance logged as present"
-                        "absent" -> "Attendance logged as absent"
-                        "noclass" -> "Attendance marked no class"
-                        else -> "Attendance not yet marked"
+                        AttendanceStatus.PRESENT -> "Attendance logged as present"
+                        AttendanceStatus.ABSENT -> "Attendance logged as absent"
+                        AttendanceStatus.NOCLASS -> "Attendance marked no class"
+                        null -> "Attendance not yet marked"
                     },
                     accent = when (status) {
-                        "present" -> Sage
-                        "absent" -> Terracotta
-                        "noclass" -> Slate
-                        else -> Sand
+                        AttendanceStatus.PRESENT -> Sage
+                        AttendanceStatus.ABSENT -> Terracotta
+                        AttendanceStatus.NOCLASS -> Slate
+                        null -> Sand
                     },
-                    completed = status == "present"
+                    completed = status == AttendanceStatus.PRESENT
                 )
             )
         }
@@ -615,7 +617,7 @@ private fun DateDetailSheetContent(state: AppState, dateKey: String, viewModel: 
         } else {
             allSlotsThatDay.forEachIndexed { idx, p ->
                 if (p.subjectId.isEmpty()) return@forEachIndexed
-                val status = marks[p.id]?.status ?: "unmarked"
+                val status = marks[p.id]?.status
                 val timeLabel = slots.getOrNull(idx)?.label ?: ""
 
                 Row(

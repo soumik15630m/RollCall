@@ -5,6 +5,7 @@ import com.rollcall.app.data.local.SubtaskEntity
 import com.rollcall.app.data.local.TaskEntity
 import com.rollcall.app.model.Subtask
 import com.rollcall.app.model.Task
+import com.rollcall.app.model.TaskPriority
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -25,12 +26,12 @@ class TaskRepository(private val dao: AttendanceDao) {
         else combine(flows) { it.toList() }
     }
 
-    suspend fun addTask(title: String, dueDate: String, dueTime: String, priority: Int, subjectId: String, estimatedMinutes: Int = 0, recurrenceInterval: String = "none") {
+    suspend fun addTask(title: String, dueDate: String, dueTime: String, priority: TaskPriority, subjectId: String, estimatedMinutes: Int = 0, recurrenceInterval: String = "none") {
         val id = UUID.randomUUID().toString().take(8)
-        dao.insertTask(TaskEntity(id, title, dueDate, dueTime, priority, subjectId, estimatedMinutes = estimatedMinutes, recurrenceInterval = recurrenceInterval))
+        dao.insertTask(TaskEntity(id, title, dueDate, dueTime, priority.level, subjectId, estimatedMinutes = estimatedMinutes, recurrenceInterval = recurrenceInterval))
 
-        // Schedule Proximity Nudge if P2
-        if (priority == 2) {
+        // Schedule Proximity Nudge if high priority
+        if (priority == TaskPriority.HIGH) {
             // Schedule WorkManager or Alarm
         }
     }
@@ -51,7 +52,7 @@ class TaskRepository(private val dao: AttendanceDao) {
             title = task.title,
             dueDate = task.dueDate,
             dueTime = task.dueTime,
-            priority = task.priority,
+            priority = task.priority.level,
             subjectId = task.subjectId,
             isCompleted = task.isCompleted,
             isArchived = task.isArchived,
@@ -113,7 +114,7 @@ fun TaskEntity.toDomain(subtasks: List<Subtask>) = Task(
     title = title,
     dueDate = dueDate,
     dueTime = dueTime,
-    priority = priority,
+    priority = TaskPriority.fromLevel(priority),
     subjectId = subjectId,
     isCompleted = isCompleted,
     isArchived = isArchived,
@@ -127,7 +128,7 @@ fun Task.toEntity() = TaskEntity(
     title = title,
     dueDate = dueDate,
     dueTime = dueTime,
-    priority = priority,
+    priority = priority.level,
     subjectId = subjectId,
     isCompleted = isCompleted,
     isArchived = isArchived,

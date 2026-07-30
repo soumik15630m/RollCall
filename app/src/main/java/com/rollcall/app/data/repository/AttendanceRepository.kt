@@ -42,7 +42,9 @@ class AttendanceRepository(private val dao: AttendanceDao) {
 
     val marks: Flow<Map<String, Map<String, Mark>>> = dao.getAllMarks().map { entities ->
         entities.groupBy { it.date }.mapValues { entry ->
-            entry.value.associate { it.periodId to Mark(it.status, it.subjectId) }
+            entry.value.mapNotNull { e ->
+                AttendanceStatus.fromKey(e.status)?.let { status -> e.periodId to Mark(status, e.subjectId) }
+            }.toMap()
         }
     }
 
@@ -94,18 +96,18 @@ class AttendanceRepository(private val dao: AttendanceDao) {
         dao.updatePeriodSubject(periodId, subjectId)
     }
 
-    suspend fun setMark(date: String, periodId: String, subjectId: String, status: String) {
+    suspend fun setMark(date: String, periodId: String, subjectId: String, status: AttendanceStatus) {
         val existingMarks = dao.getMarksForDate(date)
         val existing = existingMarks.find { it.periodId == periodId }
-        if (existing?.status == status) {
+        if (AttendanceStatus.fromKey(existing?.status) == status) {
             deleteMark(date, periodId)
         } else {
-            dao.insertMark(MarkEntity(date = date, periodId = periodId, subjectId = subjectId, status = status))
+            dao.insertMark(MarkEntity(date = date, periodId = periodId, subjectId = subjectId, status = status.key))
         }
     }
 
-    suspend fun updateMark(date: String, periodId: String, subjectId: String, status: String) {
-        dao.insertMark(MarkEntity(date = date, periodId = periodId, subjectId = subjectId, status = status))
+    suspend fun updateMark(date: String, periodId: String, subjectId: String, status: AttendanceStatus) {
+        dao.insertMark(MarkEntity(date = date, periodId = periodId, subjectId = subjectId, status = status.key))
     }
 
     suspend fun deleteMark(date: String, periodId: String) {
@@ -115,7 +117,7 @@ class AttendanceRepository(private val dao: AttendanceDao) {
     suspend fun markAllPresent(date: String, periods: List<Period>) {
         periods.forEach { p ->
             if (p.subjectId.isNotEmpty()) {
-                dao.insertMark(MarkEntity(date = date, periodId = p.id, subjectId = p.subjectId, status = "present"))
+                dao.insertMark(MarkEntity(date = date, periodId = p.id, subjectId = p.subjectId, status = AttendanceStatus.PRESENT.key))
             }
         }
     }

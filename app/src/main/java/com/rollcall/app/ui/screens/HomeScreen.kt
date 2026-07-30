@@ -136,7 +136,7 @@ fun HomeScreen(
                                 action = {
                                     if (currentStatus is NextClassStatus.Active) {
                                         val nextClass = (currentStatus as NextClassStatus.Active).period
-                                        val status = marksToday[nextClass.id]?.status ?: "unmarked"
+                                        val status = marksToday[nextClass.id]?.status
                                         PanControl(status = status) { target ->
                                             SanctuaryHaptics.tick(haptic)
                                             viewModel.setMark(today, nextClass.id, nextClass.subjectId, target)

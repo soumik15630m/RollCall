@@ -1,5 +1,7 @@
 package com.rollcall.app.ui.screens
 
+import com.rollcall.app.model.AttendanceStatus
+
 import com.rollcall.app.ui.theme.colors
 
 import androidx.compose.foundation.clickable
@@ -172,12 +174,12 @@ private fun LogRow(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val statusColor = when (entry.status) {
-                    "present" -> Sage
-                    "absent" -> Terracotta
-                    else -> Slate
+                    AttendanceStatus.PRESENT -> Sage
+                    AttendanceStatus.ABSENT -> Terracotta
+                    AttendanceStatus.NOCLASS -> Slate
                 }
                 Text(
-                    text = entry.status.uppercase(),
+                    text = entry.status.key.uppercase(),
                     fontFamily = MonoFont,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -212,7 +214,7 @@ data class LogEntry(
     val date: String,
     val periodId: String,
     val subjectId: String,
-    val status: String
+    val status: AttendanceStatus
 )
 
 @Composable
@@ -221,7 +223,7 @@ private fun MarkEditDialog(
     subjectName: String,
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
-    onSave: (String) -> Unit
+    onSave: (AttendanceStatus) -> Unit
 ) {
     var selectedStatus by remember(entry) { mutableStateOf(entry.status) }
     val isDark = isSystemInDarkTheme()
@@ -237,7 +239,7 @@ private fun MarkEditDialog(
                     fontSize = 12.sp,
                     color = colors.inkDim
                 )
-                listOf("present", "absent", "noclass").forEach { option ->
+                AttendanceStatus.entries.forEach { option ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -250,7 +252,7 @@ private fun MarkEditDialog(
                             onClick = { selectedStatus = option }
                         )
                         Text(
-                            text = option.replaceFirstChar { it.uppercase() },
+                            text = option.key.replaceFirstChar { it.uppercase() },
                             modifier = Modifier.padding(start = 8.dp)
                         )
                     }
