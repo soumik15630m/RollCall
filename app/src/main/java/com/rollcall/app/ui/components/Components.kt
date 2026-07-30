@@ -408,6 +408,7 @@ private fun PanSegment(
 
     Box(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(8.dp))
             .background(bgColor)
             .clickable { onClick() }
@@ -436,6 +437,7 @@ fun GhostButton(text: String, active: Boolean = false, onClick: () -> Unit) {
 
     Box(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -473,6 +475,7 @@ fun DayChip(label: String, active: Boolean, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     Box(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
