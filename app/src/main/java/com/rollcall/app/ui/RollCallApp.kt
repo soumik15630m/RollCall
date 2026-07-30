@@ -269,7 +269,9 @@ fun RollCallApp() {
                                                     val route = currentMainRoute
                                                     if (route != null) {
                                                         val currentIndex = mainSessionRoutes.indexOf(route)
-                                                        val previewIndex = if (dragTotal > 0) currentIndex + 1 else currentIndex - 1
+                                                        // Swiping left (finger moves left, dragTotal < 0) advances to the
+                                                        // next tab on the right; swiping right goes back to the left.
+                                                        val previewIndex = if (dragTotal < 0) currentIndex + 1 else currentIndex - 1
                                                         val preview = mainSessionRoutes.getOrNull(previewIndex)
                                                         if (preview != swipePreviewRoute) swipePreviewRoute = preview
                                                     }
@@ -296,7 +298,7 @@ fun RollCallApp() {
                                                 val route = currentMainRoute
                                                 val nextRoute = route?.let {
                                                     val currentIndex = mainSessionRoutes.indexOf(it)
-                                                    val nextIndex = if (dragTotal > 0) currentIndex + 1 else currentIndex - 1
+                                                    val nextIndex = if (dragTotal < 0) currentIndex + 1 else currentIndex - 1
                                                     mainSessionRoutes.getOrNull(nextIndex)
                                                 }
                                                 if (route != null && kotlin.math.abs(dragTotal) >= 120f && nextRoute != null && nextRoute != route) {
@@ -685,53 +687,39 @@ private fun AppNavigation(
     }
 }
 
+// Calm, single-gesture motion: a gentle directional slide crossfaded — no scale/zoom,
+// which reads as a "morph" and fights the swipe offset.
 private fun sessionEnterTransition(): AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
     val slideDirection = sessionDirection(initialState.destination.route, targetState.destination.route)
-    fadeIn(animationSpec = tween(180, easing = CalmMotion.EaseSoft)) +
-        scaleIn(
-            initialScale = 0.992f,
-            animationSpec = tween(180, easing = CalmMotion.EaseSoft)
-        ) +
+    fadeIn(animationSpec = tween(200, easing = CalmMotion.EaseSoft)) +
         slideIntoContainer(
             towards = slideDirection,
-            animationSpec = tween(160, easing = CalmMotion.EaseSoft)
+            animationSpec = tween(220, easing = CalmMotion.EaseSoft)
         )
 }
 
 private fun sessionExitTransition(): AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
     val slideDirection = sessionDirection(initialState.destination.route, targetState.destination.route)
-    fadeOut(animationSpec = tween(140, easing = CalmMotion.EaseSoft)) +
-        scaleOut(
-            targetScale = 1.004f,
-            animationSpec = tween(140, easing = CalmMotion.EaseSoft)
-        ) +
+    fadeOut(animationSpec = tween(160, easing = CalmMotion.EaseSoft)) +
         slideOutOfContainer(
             towards = slideDirection,
-            animationSpec = tween(160, easing = CalmMotion.EaseSoft)
+            animationSpec = tween(220, easing = CalmMotion.EaseSoft)
         )
 }
 
 private fun sessionPopEnterTransition(): AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-    fadeIn(animationSpec = tween(160, easing = CalmMotion.EaseSoft)) +
-        scaleIn(
-            initialScale = 0.994f,
-            animationSpec = tween(160, easing = CalmMotion.EaseSoft)
-        ) +
+    fadeIn(animationSpec = tween(200, easing = CalmMotion.EaseSoft)) +
         slideIntoContainer(
             towards = AnimatedContentTransitionScope.SlideDirection.Right,
-            animationSpec = tween(160, easing = CalmMotion.EaseSoft)
+            animationSpec = tween(220, easing = CalmMotion.EaseSoft)
         )
 }
 
 private fun sessionPopExitTransition(): AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-    fadeOut(animationSpec = tween(140, easing = CalmMotion.EaseSoft)) +
-        scaleOut(
-            targetScale = 1.002f,
-            animationSpec = tween(140, easing = CalmMotion.EaseSoft)
-        ) +
+    fadeOut(animationSpec = tween(160, easing = CalmMotion.EaseSoft)) +
         slideOutOfContainer(
             towards = AnimatedContentTransitionScope.SlideDirection.Right,
-            animationSpec = tween(160, easing = CalmMotion.EaseSoft)
+            animationSpec = tween(220, easing = CalmMotion.EaseSoft)
         )
 }
 
@@ -778,7 +766,6 @@ private fun FloatingIsland(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val isDark = isSystemInDarkTheme()
-    val selectedIndex = mainSessionRoutes.indexOf(currentSessionRoute(currentRoute))
 
     val leftItems = listOf(Screen.Today, Screen.Tasks)
     val centerItem = Screen.Home
@@ -804,96 +791,52 @@ private fun FloatingIsland(
                     shape = RoundedCornerShape(32.dp)
                 )
         ) {
-            BoxWithConstraints(
+            Row(
                 modifier = Modifier
                     .padding(8.dp)
-                    .wrapContentWidth()
+                    .wrapContentWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val navGap = 4.dp
-                val tabWidth = 72.dp
-                val centerWidth = 56.dp
-                val targetOffset = when (selectedIndex) {
-                    0 -> 0.dp
-                    1 -> tabWidth + navGap
-                    2 -> (tabWidth + navGap) * 2
-                    3 -> (tabWidth + navGap) * 2 + centerWidth + navGap
-                    4 -> (tabWidth + navGap) * 3 + centerWidth + navGap
-                    5 -> (tabWidth + navGap) * 4 + centerWidth + navGap
-                    else -> 0.dp
+                val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+
+                leftItems.forEach { screen ->
+                    IslandItem(
+                        icon = screen.icon,
+                        label = stringResource(screen.labelRes),
+                        active = currentRoute == screen.route,
+                        onClick = { navigateTo(navController, screen.route) }
+                    )
                 }
-                val pillOffset by animateDpAsState(
-                    targetValue = targetOffset,
-                    animationSpec = tween(CalmMotion.StandardDurationMs, easing = CalmMotion.EaseSoft),
-                    label = "nav_pill_offset"
-                )
-                val pillWidth by animateDpAsState(
-                    targetValue = if (selectedIndex == 2) centerWidth else tabWidth,
-                    animationSpec = tween(CalmMotion.StandardDurationMs, easing = CalmMotion.EaseSoft),
-                    label = "nav_pill_width"
-                )
 
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                        modifier = Modifier
-                            .offset(x = pillOffset)
-                            .width(pillWidth)
-                            .height(48.dp)
-                            .alpha(if (selectedIndex >= 0) 1f else 0f)
-                    ) {}
-
-                    Row(
-                        modifier = Modifier
-                            .padding(0.dp)
-                            .wrapContentWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(navGap),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        leftItems.forEach { screen ->
-                            IslandItem(
-                                modifier = Modifier.width(tabWidth),
-                                icon = screen.icon,
-                                label = stringResource(screen.labelRes),
-                                active = currentRoute == screen.route,
-                                onClick = { navigateTo(navController, screen.route) }
-                            )
-                        }
-
-                        Box(modifier = Modifier.width(centerWidth)) {
-                            val active = currentRoute == centerItem.route
-                            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-                            Surface(
-                                shape = CircleShape,
-                                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clickable {
-                                        SanctuaryHaptics.tick(haptic)
-                                        navigateTo(navController, centerItem.route)
-                                    },
-                                contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
-                            ) {
-                                Icon(
-                                    imageVector = centerItem.icon,
-                                    contentDescription = stringResource(centerItem.labelRes),
-                                    modifier = Modifier.padding(12.dp).size(24.dp)
-                                )
-                            }
-                        }
-
-                        rightItems.forEach { screen ->
-                            IslandItem(
-                                modifier = Modifier.width(tabWidth),
-                                icon = screen.icon,
-                                label = stringResource(screen.labelRes),
-                                active = currentRoute == screen.route,
-                                onClick = { navigateTo(navController, screen.route) }
-                            )
-                        }
-                    }
+                val centerActive = currentRoute == centerItem.route
+                Surface(
+                    shape = CircleShape,
+                    color = if (centerActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable {
+                            SanctuaryHaptics.tick(haptic)
+                            navigateTo(navController, centerItem.route)
+                        },
+                    contentColor = if (centerActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+                ) {
+                    Icon(
+                        imageVector = centerItem.icon,
+                        contentDescription = stringResource(centerItem.labelRes),
+                        modifier = Modifier.padding(12.dp).size(24.dp)
+                    )
                 }
-        }
+
+                rightItems.forEach { screen ->
+                    IslandItem(
+                        icon = screen.icon,
+                        label = stringResource(screen.labelRes),
+                        active = currentRoute == screen.route,
+                        onClick = { navigateTo(navController, screen.route) }
+                    )
+                }
+            }
     }
 
 }
