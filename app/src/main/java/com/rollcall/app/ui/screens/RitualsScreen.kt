@@ -185,7 +185,7 @@ fun RitualsScreen(
 private fun RitualItem(ritual: Ritual, viewModel: AttendanceViewModel, onMark: () -> Unit) {
     val isDark = isSystemInDarkTheme()
     val haptic = LocalHapticFeedback.current
-    val shimmerOffset by rememberAcademicShimmerOffset()
+    val shimmerOffset = rememberAcademicShimmerOffset()
 
     // Squish Elasticity
     var isPressed by remember { mutableStateOf(false) }
@@ -250,7 +250,7 @@ private fun RitualItem(ritual: Ritual, viewModel: AttendanceViewModel, onMark: (
                         .offset(x = 8.dp, y = (-8).dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (isDark) CharcoalSoft else Stone)
-                        .then(if (ritual.currentStreak > 12) Modifier.academicShimmer(shimmerOffset) else Modifier)
+                        .then(if (ritual.currentStreak > 12) Modifier.academicShimmer { shimmerOffset.value } else Modifier)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
@@ -481,7 +481,7 @@ private fun AddRitualDialog(
 
     // Floating Icon Preview
     val infiniteTransition = rememberInfiniteTransition(label = "icon_preview")
-    val previewScale by infiniteTransition.animateFloat(
+    val previewScale = infiniteTransition.animateFloat(
         initialValue = 1f,
         targetValue = 1.15f,
         animationSpec = infiniteRepeatable(
@@ -499,7 +499,11 @@ private fun AddRitualDialog(
                 Box(
                     modifier = Modifier
                         .size(80.dp)
-                        .scale(previewScale)
+                        .graphicsLayer {
+                            val s = previewScale.value
+                            scaleX = s
+                            scaleY = s
+                        }
                         .clip(CircleShape)
                         .background(Sage.copy(alpha = 0.1f)),
                     contentAlignment = Alignment.Center

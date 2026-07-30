@@ -76,19 +76,22 @@ fun Modifier.inkStrike(isCompleted: Boolean, color: Color): Modifier {
 }
 
 @Composable
-fun Modifier.academicShimmer(xOffset: Float): Modifier {
+fun Modifier.academicShimmer(offsetProvider: () -> Float): Modifier {
     if (LocalReducedMotion.current) return this
     return this.drawWithCache {
-        val brush = Brush.linearGradient(
-            colors = listOf(
-                Color.Transparent,
-                Color(0xFFFFD700).copy(alpha = 0.12f),
-                Color.Transparent
-            ),
-            start = Offset(xOffset, xOffset),
-            end = Offset(xOffset + 300f, xOffset + 300f)
-        )
         onDrawBehind {
+            // Read the animating offset in the draw phase so the shimmer redraws
+            // instead of recomposing the whole screen every frame.
+            val xOffset = offsetProvider()
+            val brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color(0xFFFFD700).copy(alpha = 0.12f),
+                    Color.Transparent
+                ),
+                start = Offset(xOffset, xOffset),
+                end = Offset(xOffset + 300f, xOffset + 300f)
+            )
             drawRect(brush = brush)
         }
     }

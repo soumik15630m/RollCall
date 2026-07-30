@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -330,7 +331,7 @@ fun HomeScreen(
 @Composable
 private fun HarmonyPulse(score: Int) {
     val reducedMotion = LocalReducedMotion.current
-    val pulseAlpha = if (reducedMotion) 0.9f else {
+    val pulseAlphaState: androidx.compose.runtime.State<Float>? = if (reducedMotion) null else {
         val infiniteTransition = rememberInfiniteTransition(label = "harmony_pulse")
         infiniteTransition.animateFloat(
             initialValue = 0.6f,
@@ -340,7 +341,7 @@ private fun HarmonyPulse(score: Int) {
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "pulse_alpha",
-        ).value
+        )
     }
 
     BentoCard {
@@ -365,7 +366,7 @@ private fun HarmonyPulse(score: Int) {
                         .fillMaxWidth(fraction = (score / 100f).coerceIn(0f, 1f))
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Sage.copy(alpha = pulseAlpha)),
+                        .drawBehind { drawRect(Sage.copy(alpha = pulseAlphaState?.value ?: 0.9f)) },
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))

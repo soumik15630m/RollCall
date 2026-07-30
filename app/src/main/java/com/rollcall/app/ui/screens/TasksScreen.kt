@@ -84,6 +84,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -567,7 +572,9 @@ private fun TaskItem(
         animationSpec = CalmMotion.GentleSpring,
         label = "task_settle_scale"
     )
-    val pulseAlpha = if (LocalReducedMotion.current) 0.08f else {
+    // Only urgent rows animate, and the value is read in the draw phase (below) rather than
+    // here — so the pulse never recomposes the row, even while scrolling the list.
+    val urgencyPulse: androidx.compose.runtime.State<Float>? = if (isUrgent && !LocalReducedMotion.current) {
         val infiniteTransition = rememberInfiniteTransition(label = "urgency_pulse")
         infiniteTransition.animateFloat(
             initialValue = 0.08f,
@@ -577,8 +584,8 @@ private fun TaskItem(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "pulse_alpha"
-        ).value
-    }
+        )
+    } else null
 
     BentoCard(
         modifier = Modifier
@@ -589,11 +596,18 @@ private fun TaskItem(
                 scaleY = settleScale
             }
             .then(
-                if (isUrgent) Modifier.border(
-                    2.dp,
-                    Terracotta.copy(alpha = pulseAlpha),
-                    RoundedCornerShape(24.dp)
-                ) else Modifier
+                if (isUrgent) Modifier.drawWithContent {
+                    drawContent()
+                    val a = urgencyPulse?.value ?: 0.08f
+                    val stroke = 2.dp.toPx()
+                    drawRoundRect(
+                        color = Terracotta.copy(alpha = a),
+                        topLeft = Offset(stroke / 2f, stroke / 2f),
+                        size = Size(size.width - stroke, size.height - stroke),
+                        cornerRadius = CornerRadius(24.dp.toPx()),
+                        style = Stroke(width = stroke)
+                    )
+                } else Modifier
             ),
         contentPadding = cardPadding,
         onClick = onOpen

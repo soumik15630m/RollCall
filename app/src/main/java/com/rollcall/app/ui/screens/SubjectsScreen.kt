@@ -100,7 +100,7 @@ private fun SubjectsList(
 
     val subjectIds = state.subjects.map { it.id }.sortedBy { state.subjectName(it) }
     val isDark = isSystemInDarkTheme()
-    val shimmerOffset by rememberAcademicShimmerOffset()
+    val shimmerOffset = rememberAcademicShimmerOffset()
 
     Column(
         modifier = Modifier.fillMaxWidth()
@@ -149,7 +149,7 @@ private fun SubjectsList(
                                                 rememberSharedContentState(key = "subject-name-$sid"),
                                                 animatedVisibilityScope = animatedVisibilityScope
                                             )
-                                            .then(if (isPerfectWeek) Modifier.academicShimmer(shimmerOffset) else Modifier)
+                                            .then(if (isPerfectWeek) Modifier.academicShimmer { shimmerOffset.value } else Modifier)
                                     )
                                     Spacer(modifier = Modifier.height(10.dp))
                                     Box(

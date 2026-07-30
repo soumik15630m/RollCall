@@ -25,8 +25,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -119,7 +120,7 @@ fun RollCallApp() {
     val reducedMotion by viewModel.reducedMotion.collectAsStateWithLifecycle()
     LaunchedEffect(preferencesLoaded, reducedMotion, shouldShowOnboarding) {
         if (preferencesLoaded && launchPhase == LaunchPhase.Splash) {
-            kotlinx.coroutines.delay(if (reducedMotion) 900L else 1600L)
+            kotlinx.coroutines.delay(if (reducedMotion) 600L else 1000L)
             launchPhase = if (shouldShowOnboarding) LaunchPhase.Onboarding else LaunchPhase.App
         }
     }
@@ -163,7 +164,16 @@ fun RollCallApp() {
         val attendance by viewModel.attendance.collectAsStateWithLifecycle()
         val holidays by viewModel.holidays.collectAsStateWithLifecycle()
 
-        val synergyGlow by remember(rituals, routine, attendance) {
+        // Re-evaluate the night-time glow roughly every minute so it can turn on/off with
+        // the clock, not only when attendance/ritual state happens to change.
+        var minuteTick by remember { mutableStateOf(0) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                kotlinx.coroutines.delay(60_000L)
+                minuteTick++
+            }
+        }
+        val synergyGlow by remember(rituals, routine, attendance, minuteTick) {
             derivedStateOf {
                 val now = java.time.LocalTime.now()
                 val isNight = now.isAfter(java.time.LocalTime.of(21, 0))
@@ -231,22 +241,57 @@ fun RollCallApp() {
                                     scaleY = scale
                                 }
                                 .pointerInput(currentMainRoute, showSearch, showSettingsSheet) {
-                                    var dragTotal = 0f
-                                    detectHorizontalDragGestures(
-                                        onDragStart = { dragTotal = 0f },
-                                        onHorizontalDrag = { _, dragAmount ->
-                                            dragTotal += dragAmount
-                                            val route = currentMainRoute
-                                            if (route != null) {
-                                                val currentIndex = mainSessionRoutes.indexOf(route)
-                                                val previewIndex = if (dragTotal > 0) currentIndex + 1 else currentIndex - 1
-                                                val preview = mainSessionRoutes.getOrNull(previewIndex)
-                                                if (preview != swipePreviewRoute) swipePreviewRoute = preview
+                                    // One gesture loop that locks to a single axis after touch slop, so
+                                    // horizontal tab-swipe and vertical pull-to-search never fight each
+                                    // other (or inner scrolling) on diagonal drags.
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        var dragTotal = 0f
+                                        var axis = 0 // 0 = undecided, 1 = horizontal, 2 = vertical
+                                        var searchTriggered = false
+                                        val slop = viewConfiguration.touchSlop
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!change.pressed) break
+                                            if (axis == 0) {
+                                                val dx = change.position.x - down.position.x
+                                                val dy = change.position.y - down.position.y
+                                                if (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop) {
+                                                    axis = if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) 1 else 2
+                                                }
                                             }
-                                            val resistance = dragTotal / (1f + (kotlin.math.abs(dragTotal) / 280f))
-                                            scope.launch { swipeOffset.snapTo(resistance * 0.75f) }
-                                        },
-                                        onDragEnd = {
+                                            when (axis) {
+                                                1 -> {
+                                                    val delta = change.positionChange().x
+                                                    if (delta != 0f) change.consume()
+                                                    dragTotal += delta
+                                                    val route = currentMainRoute
+                                                    if (route != null) {
+                                                        val currentIndex = mainSessionRoutes.indexOf(route)
+                                                        val previewIndex = if (dragTotal > 0) currentIndex + 1 else currentIndex - 1
+                                                        val preview = mainSessionRoutes.getOrNull(previewIndex)
+                                                        if (preview != swipePreviewRoute) swipePreviewRoute = preview
+                                                    }
+                                                    val resistance = dragTotal / (1f + (kotlin.math.abs(dragTotal) / 280f))
+                                                    scope.launch { swipeOffset.snapTo(resistance * 0.75f) }
+                                                }
+                                                2 -> {
+                                                    // Only open search if a child (e.g. a scrolling list) hasn't
+                                                    // already claimed the vertical drag.
+                                                    val dyTotal = change.position.y - down.position.y
+                                                    if (!searchTriggered && !change.isConsumed &&
+                                                        dyTotal > 80f && !showSearch && !showSettingsSheet
+                                                    ) {
+                                                        searchTriggered = true
+                                                        change.consume()
+                                                        showSearch = true
+                                                        SanctuaryHaptics.neutral(haptic)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (axis == 1) {
                                             if (!showSearch && !showSettingsSheet) {
                                                 val route = currentMainRoute
                                                 val nextRoute = route?.let {
@@ -263,14 +308,6 @@ fun RollCallApp() {
                                             scope.launch {
                                                 swipeOffset.animateTo(0f, tween(220, easing = CalmMotion.EaseSoft))
                                             }
-                                        }
-                                    )
-                                }
-                                .pointerInput(Unit) {
-                                    detectVerticalDragGestures { _, dragAmount ->
-                                        if (dragAmount > 80f && !showSearch) {
-                                            showSearch = true
-                                            SanctuaryHaptics.neutral(haptic)
                                         }
                                     }
                                 }

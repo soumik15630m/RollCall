@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -247,9 +248,7 @@ fun FocusScreen(
             Box(contentAlignment = Alignment.Center) {
                 // Timer Pulse animation
                 val infiniteTransition = rememberInfiniteTransition(label = "timer_pulse")
-                val pulseWidth = if (reducedMotion) {
-                    7.6f
-                } else {
+                val pulseWidthState: androidx.compose.runtime.State<Float>? = if (reducedMotion) null else {
                     infiniteTransition.animateFloat(
                         initialValue = 7.2f,
                         targetValue = 8.3f,
@@ -258,10 +257,11 @@ fun FocusScreen(
                             repeatMode = RepeatMode.Reverse
                         ),
                         label = "pulse_width"
-                    ).value
+                    )
                 }
 
                 Canvas(modifier = Modifier.size(240.dp)) {
+                    val pulseWidth = pulseWidthState?.value ?: 7.6f
                     drawArc(
                         color = Sage.copy(alpha = 0.1f),
                         startAngle = 0f,
@@ -698,7 +698,7 @@ private fun AssetItem(
 
     val infiniteTransition = rememberInfiniteTransition(label = "asset_breathing")
     val reducedMotion = LocalReducedMotion.current
-    val breathingAlpha = if (reducedMotion) 0.16f else infiniteTransition.animateFloat(
+    val breathingState: androidx.compose.runtime.State<Float>? = if (reducedMotion) null else infiniteTransition.animateFloat(
         initialValue = 0.12f,
         targetValue = 0.22f,
         animationSpec = infiniteRepeatable(
@@ -706,8 +706,8 @@ private fun AssetItem(
             repeatMode = RepeatMode.Reverse
         ),
         label = "breathing_alpha"
-    ).value
-    val driftY = if (reducedMotion) 0f else infiniteTransition.animateFloat(
+    )
+    val driftState: androidx.compose.runtime.State<Float>? = if (reducedMotion) null else infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 2f,
         animationSpec = infiniteRepeatable(
@@ -715,16 +715,21 @@ private fun AssetItem(
             repeatMode = RepeatMode.Reverse
         ),
         label = "drift_y"
-    ).value
+    )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .padding(
                 start = maxWidth * asset.positionX,
-                top = (maxHeight * asset.positionY) + driftY.dp
+                top = maxHeight * asset.positionY
             )
+            .graphicsLayer { translationY = (driftState?.value ?: 0f).dp.toPx() }
     ) {
-        Text(text = emoji, fontSize = 24.sp, modifier = Modifier.alpha(breathingAlpha))
+        Text(
+            text = emoji,
+            fontSize = 24.sp,
+            modifier = Modifier.graphicsLayer { alpha = breathingState?.value ?: 0.16f }
+        )
     }
 }
