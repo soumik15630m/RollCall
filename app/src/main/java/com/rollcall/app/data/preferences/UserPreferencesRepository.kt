@@ -44,49 +44,45 @@ class UserPreferencesRepository(private val context: Context) {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    val shouldShowOnboarding: Flow<Boolean> = context.dataStore.data
+    /**
+     * Single source for all preference reads. A failed/corrupt DataStore read surfaces as an
+     * IOException inside the flow, which would otherwise crash every collecting composable —
+     * so we recover to empty preferences here, once, for every derived flow below.
+     */
+    private val prefs: Flow<Preferences> = context.dataStore.data
         .catch { exception ->
-            if (exception is IOException) {
-                emit(emptyPreferences())
-            } else {
-                throw exception
-            }
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
         }
+
+    val shouldShowOnboarding: Flow<Boolean> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.SHOULD_SHOW_ONBOARDING] ?: true
         }
 
-    val preferencesLoaded: Flow<Boolean> = context.dataStore.data
-        .catch { exception ->
-            if (exception is IOException) {
-                emit(emptyPreferences())
-            } else {
-                throw exception
-            }
-        }
+    val preferencesLoaded: Flow<Boolean> = prefs
         .map { true }
 
-    val selectedTheme: Flow<String> = context.dataStore.data
+    val selectedTheme: Flow<String> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.SELECTED_THEME] ?: "default"
         }
 
-    val sanctuaryName: Flow<String> = context.dataStore.data
+    val sanctuaryName: Flow<String> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.SANCTUARY_NAME] ?: ""
         }
 
-    val focusAmbience: Flow<String> = context.dataStore.data
+    val focusAmbience: Flow<String> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.FOCUS_AMBIENCE] ?: "none"
         }
 
-    val focusDurationMinutes: Flow<Int> = context.dataStore.data
+    val focusDurationMinutes: Flow<Int> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.FOCUS_DURATION_MINUTES] ?: 25
         }
 
-    val focusPresets: Flow<List<com.rollcall.app.model.FocusPreset>> = context.dataStore.data
+    val focusPresets: Flow<List<com.rollcall.app.model.FocusPreset>> = prefs
         .map { preferences ->
             val raw = preferences[PreferencesKeys.FOCUS_PRESETS] ?: "[]"
             runCatching {
@@ -94,72 +90,72 @@ class UserPreferencesRepository(private val context: Context) {
             }.getOrDefault(emptyList())
         }
 
-    val reducedMotion: Flow<Boolean> = context.dataStore.data
+    val reducedMotion: Flow<Boolean> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.REDUCED_MOTION] ?: false
         }
 
-    val taskViewMode: Flow<String> = context.dataStore.data
+    val taskViewMode: Flow<String> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.TASK_VIEW_MODE] ?: "Active"
         }
 
-    val taskSortMode: Flow<String> = context.dataStore.data
+    val taskSortMode: Flow<String> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.TASK_SORT_MODE] ?: "DueDate"
         }
 
-    val taskDensity: Flow<String> = context.dataStore.data
+    val taskDensity: Flow<String> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.TASK_DENSITY] ?: "Balanced"
         }
 
-    val homeCompactMode: Flow<Boolean> = context.dataStore.data
+    val homeCompactMode: Flow<Boolean> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.HOME_COMPACT_MODE] ?: false
         }
 
-    val homeSummaryOrder: Flow<String> = context.dataStore.data
+    val homeSummaryOrder: Flow<String> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.HOME_SUMMARY_ORDER] ?: "Balanced"
         }
 
-    val defaultOpeningScreen: Flow<String> = context.dataStore.data
+    val defaultOpeningScreen: Flow<String> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.DEFAULT_OPENING_SCREEN] ?: "home"
         }
 
-    val ritualsShowCompleted: Flow<Boolean> = context.dataStore.data
+    val ritualsShowCompleted: Flow<Boolean> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.RITUALS_SHOW_COMPLETED] ?: true
         }
 
-    val ritualsDensity: Flow<String> = context.dataStore.data
+    val ritualsDensity: Flow<String> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.RITUALS_DENSITY] ?: "Balanced"
         }
 
-    val calendarCompactLegend: Flow<Boolean> = context.dataStore.data
+    val calendarCompactLegend: Flow<Boolean> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.CALENDAR_COMPACT_LEGEND] ?: false
         }
 
-    val calendarCompactMonth: Flow<Boolean> = context.dataStore.data
+    val calendarCompactMonth: Flow<Boolean> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.CALENDAR_COMPACT_MONTH] ?: false
         }
 
-    val sanctuaryCompactLogs: Flow<Boolean> = context.dataStore.data
+    val sanctuaryCompactLogs: Flow<Boolean> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.SANCTUARY_COMPACT_LOGS] ?: false
         }
 
-    val sanctuarySectionOrder: Flow<String> = context.dataStore.data
+    val sanctuarySectionOrder: Flow<String> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.SANCTUARY_SECTION_ORDER] ?: "Subjects first"
         }
 
-    val focusShowAssets: Flow<Boolean> = context.dataStore.data
+    val focusShowAssets: Flow<Boolean> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.FOCUS_SHOW_ASSETS] ?: true
         }

@@ -47,6 +47,11 @@ android {
     }
 }
 
+// Export Room schemas so future migrations are diffable and testable.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 // Emit Compose compiler stability/skippability reports so recomposition hotspots can be
 // found from data. Output: app/build/compose_compiler/*.txt
 composeCompiler {

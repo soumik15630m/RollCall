@@ -36,7 +36,11 @@
 
         <service android:name=".service.FocusForegroundService"
             android:foregroundServiceType="specialUse"
-            android:exported="false" />
+            android:exported="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBCASE"
+                android:value="Keeps a user-started focus/study timer running and its countdown notification live while the app is backgrounded." />
+        </service>
 
         <receiver
             android:name=".widget.QuickMarkWidgetReceiver"

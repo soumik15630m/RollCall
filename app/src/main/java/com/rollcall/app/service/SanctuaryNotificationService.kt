@@ -83,8 +83,7 @@ class SanctuaryNotificationService(private val context: Context) {
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
 
-                    alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP,
+                    scheduleWake(
                         alarmDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
                         pendingIntent
                     )
@@ -129,11 +128,21 @@ class SanctuaryNotificationService(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        alarmManager.setExactAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            reminderDateTime.atZone(zone).toInstant().toEpochMilli(),
-            pendingIntent
-        )
+        scheduleWake(reminderDateTime.atZone(zone).toInstant().toEpochMilli(), pendingIntent)
+    }
+
+    /**
+     * Schedules a wake-up alarm, degrading gracefully when the user hasn't granted the
+     * exact-alarm permission (revocable on Android 12+). Calling setExactAndAllowWhileIdle
+     * without that permission throws SecurityException, so we fall back to an inexact wake.
+     */
+    private fun scheduleWake(triggerAtMillis: Long, pendingIntent: PendingIntent) {
+        val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+        if (canExact) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+        } else {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+        }
     }
 
     fun showHubAlert(

@@ -21,7 +21,7 @@ import androidx.room.RoomDatabase
         RitualMarkEntity::class
     ],
     version = 7,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class RollCallDatabase : RoomDatabase() {
     abstract fun attendanceDao(): AttendanceDao
@@ -37,8 +37,11 @@ abstract class RollCallDatabase : RoomDatabase() {
                     RollCallDatabase::class.java,
                     "rollcall_database"
                 )
-                .fallbackToDestructiveMigration() // Professional apps use migrations, but we use this during rapid evolution
-                .build()
+                    // Never destroy user data on upgrade: every future schema bump must ship a
+                    // Migration (schemas are exported to app/schemas for this). Downgrades — which
+                    // only happen when a user sideloads an older build — fall back to a rebuild.
+                    .fallbackToDestructiveMigrationOnDowngrade()
+                    .build()
                 INSTANCE = instance
                 instance
             }

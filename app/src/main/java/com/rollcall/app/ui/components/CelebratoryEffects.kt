@@ -28,10 +28,6 @@ fun GoldenHaze() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer {
-                // Ensure GPU acceleration
-                this.renderEffect = null
-            }
             .drawWithCache {
                 val brush = Brush.radialGradient(
                     colors = listOf(
