@@ -35,6 +35,9 @@ data class EcosystemHealth(
     val overall: Int = 0
 )
 
+/** Phase of a running focus timer. Only [WORK] blocks are banked as focus time. */
+enum class FocusPhase { WORK, SHORT_BREAK, LONG_BREAK }
+
 @HiltViewModel
 class AttendanceViewModel @Inject constructor(
     private val repository: AttendanceRepository,
@@ -156,6 +159,21 @@ class AttendanceViewModel @Inject constructor(
 
     val focusShowAssets: StateFlow<Boolean> = userPreferencesRepository.focusShowAssets
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    val pomodoroEnabled: StateFlow<Boolean> = userPreferencesRepository.pomodoroEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val pomodoroWorkMinutes: StateFlow<Int> = userPreferencesRepository.pomodoroWorkMinutes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 25)
+
+    val pomodoroBreakMinutes: StateFlow<Int> = userPreferencesRepository.pomodoroBreakMinutes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 5)
+
+    val pomodoroLongBreakMinutes: StateFlow<Int> = userPreferencesRepository.pomodoroLongBreakMinutes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 15)
+
+    val pomodoroCycles: StateFlow<Int> = userPreferencesRepository.pomodoroCycles
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 4)
 
     private val _ecosystemEvents = MutableStateFlow<List<EcosystemEvent>>(emptyList())
     val ecosystemEvents: StateFlow<List<EcosystemEvent>> = _ecosystemEvents.asStateFlow()
@@ -350,6 +368,26 @@ class AttendanceViewModel @Inject constructor(
         }
     }
 
+    fun setPomodoroEnabled(enabled: Boolean) {
+        viewModelScope.launch { userPreferencesRepository.setPomodoroEnabled(enabled) }
+    }
+
+    fun setPomodoroWorkMinutes(minutes: Int) {
+        viewModelScope.launch { userPreferencesRepository.setPomodoroWorkMinutes(minutes) }
+    }
+
+    fun setPomodoroBreakMinutes(minutes: Int) {
+        viewModelScope.launch { userPreferencesRepository.setPomodoroBreakMinutes(minutes) }
+    }
+
+    fun setPomodoroLongBreakMinutes(minutes: Int) {
+        viewModelScope.launch { userPreferencesRepository.setPomodoroLongBreakMinutes(minutes) }
+    }
+
+    fun setPomodoroCycles(cycles: Int) {
+        viewModelScope.launch { userPreferencesRepository.setPomodoroCycles(cycles) }
+    }
+
     fun saveFocusPreset(name: String, subjectId: String, taskId: String?, durationMinutes: Int) {
         val trimmed = name.trim()
         if (trimmed.isBlank() || subjectId.isBlank()) return
@@ -533,6 +571,13 @@ class AttendanceViewModel @Inject constructor(
     private val _isFocusPaused = MutableStateFlow(false)
     val isFocusPaused = _isFocusPaused.asStateFlow()
 
+    private val _focusPhase = MutableStateFlow(FocusPhase.WORK)
+    val focusPhase = _focusPhase.asStateFlow()
+
+    // Number of work sessions completed in the current Pomodoro set.
+    private val _pomodoroCycle = MutableStateFlow(0)
+    val pomodoroCycle = _pomodoroCycle.asStateFlow()
+
     var focusSubjectId = ""
     var focusTaskId: String? = null
 
@@ -546,7 +591,13 @@ class AttendanceViewModel @Inject constructor(
     fun startFocusTimer(subjectId: String, taskId: String? = null, durationMinutes: Int? = null) {
         focusSubjectId = subjectId
         focusTaskId = taskId
-        val sessionMinutes = (durationMinutes ?: focusDurationMinutes.value).coerceIn(5, 180)
+        _focusPhase.value = FocusPhase.WORK
+        _pomodoroCycle.value = 0
+        val sessionMinutes = if (pomodoroEnabled.value) {
+            pomodoroWorkMinutes.value.coerceIn(5, 180)
+        } else {
+            (durationMinutes ?: focusDurationMinutes.value).coerceIn(5, 180)
+        }
         _focusSessionDurationMillis.value = sessionMinutes * 60 * 1000L
         _focusTimeLeft.value = _focusSessionDurationMillis.value
         _isFocusPaused.value = false
@@ -555,7 +606,10 @@ class AttendanceViewModel @Inject constructor(
         startFocusService()
         enableFocusDnd()
         focusAmbiencePlayer.play(focusAmbience.value)
+        launchCountdownJob()
+    }
 
+    private fun launchCountdownJob() {
         focusJob?.cancel()
         focusJob = viewModelScope.launch {
             var secondCounter = 0
@@ -563,16 +617,66 @@ class AttendanceViewModel @Inject constructor(
                 delay(1000L)
                 _focusTimeLeft.value -= 1000L
                 secondCounter++
-
                 if (secondCounter >= 60) {
                     _focusHeartbeat.emit(Unit)
                     secondCounter = 0
                 }
             }
             if (_focusTimeLeft.value <= 0) {
-                finishFocusSession(savePartial = true, resetTimer = true)
+                onTimerReachedZero()
             }
         }
+    }
+
+    /** Called when the active countdown hits zero. Handles Pomodoro phase transitions. */
+    private fun onTimerReachedZero() {
+        if (!pomodoroEnabled.value) {
+            finishFocusSession(savePartial = true, resetTimer = true)
+            return
+        }
+        if (_focusPhase.value == FocusPhase.WORK) {
+            // A full work block completed — bank it, then advance to a break.
+            saveFocusSession(focusSubjectId, focusTaskId, _focusSessionDurationMillis.value)
+        }
+        advancePomodoroPhase()
+    }
+
+    /** Moves work -> (short|long) break, or break -> work, and starts that phase's timer. */
+    private fun advancePomodoroPhase() {
+        if (_focusPhase.value == FocusPhase.WORK) {
+            val completed = _pomodoroCycle.value + 1
+            _pomodoroCycle.value = completed
+            val cyclesBeforeLong = pomodoroCycles.value.coerceAtLeast(1)
+            val isLong = completed % cyclesBeforeLong == 0
+            _focusPhase.value = if (isLong) FocusPhase.LONG_BREAK else FocusPhase.SHORT_BREAK
+            startPhaseTimer(if (isLong) pomodoroLongBreakMinutes.value else pomodoroBreakMinutes.value)
+        } else {
+            _focusPhase.value = FocusPhase.WORK
+            startPhaseTimer(pomodoroWorkMinutes.value)
+        }
+    }
+
+    private fun startPhaseTimer(minutes: Int) {
+        val ms = minutes.coerceIn(1, 180) * 60 * 1000L
+        _focusSessionDurationMillis.value = ms
+        _focusTimeLeft.value = ms
+        currentFocusStartMillis = System.currentTimeMillis()
+        _isFocusPaused.value = false
+        _isFocusRunning.value = true
+        viewModelScope.launch { _focusHeartbeat.emit(Unit) }
+        launchCountdownJob()
+    }
+
+    /** Manually end the current Pomodoro phase (skip break, or cut a work block short). */
+    fun skipFocusPhase() {
+        if (!pomodoroEnabled.value) return
+        if (!_isFocusRunning.value && !_isFocusPaused.value) return
+        focusJob?.cancel()
+        if (_focusPhase.value == FocusPhase.WORK) {
+            val elapsed = (_focusSessionDurationMillis.value - _focusTimeLeft.value).coerceAtLeast(0L)
+            if (elapsed > 0L) saveFocusSession(focusSubjectId, focusTaskId, elapsed)
+        }
+        advancePomodoroPhase()
     }
 
     fun stopFocusTimer() {
@@ -596,23 +700,7 @@ class AttendanceViewModel @Inject constructor(
         startFocusService()
         enableFocusDnd()
         focusAmbiencePlayer.play(focusAmbience.value)
-
-        focusJob?.cancel()
-        focusJob = viewModelScope.launch {
-            var secondCounter = 0
-            while (_focusTimeLeft.value > 0 && _isFocusRunning.value) {
-                delay(1000L)
-                _focusTimeLeft.value -= 1000L
-                secondCounter++
-                if (secondCounter >= 60) {
-                    _focusHeartbeat.emit(Unit)
-                    secondCounter = 0
-                }
-            }
-            if (_focusTimeLeft.value <= 0) {
-                finishFocusSession(savePartial = true, resetTimer = true)
-            }
-        }
+        launchCountdownJob()
     }
 
     fun toggleFocusTimer() {
@@ -988,6 +1076,8 @@ class AttendanceViewModel @Inject constructor(
     private fun finishFocusSession(savePartial: Boolean, resetTimer: Boolean) {
         val sessionMillis = _focusSessionDurationMillis.value
         val elapsed = (sessionMillis - _focusTimeLeft.value).coerceAtLeast(0L)
+        // Only work blocks count toward focus time; break time is never banked.
+        val wasWorkPhase = _focusPhase.value == FocusPhase.WORK
         _isFocusRunning.value = false
         _isFocusPaused.value = false
         focusJob?.cancel()
@@ -995,12 +1085,16 @@ class AttendanceViewModel @Inject constructor(
         restoreFocusDnd()
         focusAmbiencePlayer.stop()
 
-        if (savePartial && elapsed > 0L) {
+        if (savePartial && elapsed > 0L && wasWorkPhase) {
             saveFocusSession(focusSubjectId, focusTaskId, elapsed)
         }
 
+        _focusPhase.value = FocusPhase.WORK
+        _pomodoroCycle.value = 0
+
         if (resetTimer) {
-            val resetTo = focusDurationMinutes.value.coerceIn(5, 180) * 60 * 1000L
+            val baseMinutes = if (pomodoroEnabled.value) pomodoroWorkMinutes.value else focusDurationMinutes.value
+            val resetTo = baseMinutes.coerceIn(5, 180) * 60 * 1000L
             _focusSessionDurationMillis.value = resetTo
             _focusTimeLeft.value = resetTo
         }

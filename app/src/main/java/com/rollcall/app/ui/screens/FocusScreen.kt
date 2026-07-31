@@ -71,7 +71,21 @@ fun FocusScreen(
     val isRunning by viewModel.isFocusRunning.collectAsStateWithLifecycle()
     val isPaused by viewModel.isFocusPaused.collectAsStateWithLifecycle()
     val sessionDurationMillis by viewModel.focusSessionDurationMillis.collectAsStateWithLifecycle()
+    val pomodoroEnabled by viewModel.pomodoroEnabled.collectAsStateWithLifecycle()
+    val focusPhase by viewModel.focusPhase.collectAsStateWithLifecycle()
+    val pomodoroCycle by viewModel.pomodoroCycle.collectAsStateWithLifecycle()
+    val pomodoroCycles by viewModel.pomodoroCycles.collectAsStateWithLifecycle()
+    val pomodoroWorkMinutes by viewModel.pomodoroWorkMinutes.collectAsStateWithLifecycle()
+    val pomodoroBreakMinutes by viewModel.pomodoroBreakMinutes.collectAsStateWithLifecycle()
+    val pomodoroLongBreakMinutes by viewModel.pomodoroLongBreakMinutes.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
+
+    val isBreak = focusPhase != com.rollcall.app.viewmodel.FocusPhase.WORK
+    val arcColor = when (focusPhase) {
+        com.rollcall.app.viewmodel.FocusPhase.WORK -> Sage
+        com.rollcall.app.viewmodel.FocusPhase.SHORT_BREAK -> Sand
+        com.rollcall.app.viewmodel.FocusPhase.LONG_BREAK -> Terracotta
+    }
 
     var selectedSubjectId by remember {
         mutableStateOf(viewModel.focusSubjectId.takeIf { it.isNotEmpty() } ?: state.subjects.firstOrNull()?.id ?: "")
@@ -182,28 +196,45 @@ fun FocusScreen(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
-                DurationPickerRow(
-                    selectedMinutes = selectedDurationMinutes,
-                    customText = customDurationText,
-                    enabled = !isRunning && !isPaused,
-                    onPresetSelect = { minutes ->
-                        selectedDurationMinutes = minutes
-                        customDurationText = minutes.toString()
-                        viewModel.setFocusDuration(minutes)
-                    },
-                    onCustomTextChange = { value ->
-                        customDurationText = value
-                        value.toIntOrNull()?.let { parsed ->
-                            if (parsed in 5..180) selectedDurationMinutes = parsed
+                if (!pomodoroEnabled) {
+                    DurationPickerRow(
+                        selectedMinutes = selectedDurationMinutes,
+                        customText = customDurationText,
+                        enabled = !isRunning && !isPaused,
+                        onPresetSelect = { minutes ->
+                            selectedDurationMinutes = minutes
+                            customDurationText = minutes.toString()
+                            viewModel.setFocusDuration(minutes)
+                        },
+                        onCustomTextChange = { value ->
+                            customDurationText = value
+                            value.toIntOrNull()?.let { parsed ->
+                                if (parsed in 5..180) selectedDurationMinutes = parsed
+                            }
+                        },
+                        onApplyCustom = {
+                            val parsed = customDurationText.toIntOrNull()?.coerceIn(5, 180)
+                            if (parsed != null) {
+                                selectedDurationMinutes = parsed
+                                viewModel.setFocusDuration(parsed)
+                            }
                         }
-                    },
-                    onApplyCustom = {
-                        val parsed = customDurationText.toIntOrNull()?.coerceIn(5, 180)
-                        if (parsed != null) {
-                            selectedDurationMinutes = parsed
-                            viewModel.setFocusDuration(parsed)
-                        }
-                    }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                PomodoroConfig(
+                    enabled = pomodoroEnabled,
+                    workMinutes = pomodoroWorkMinutes,
+                    breakMinutes = pomodoroBreakMinutes,
+                    longBreakMinutes = pomodoroLongBreakMinutes,
+                    cycles = pomodoroCycles,
+                    editable = !isRunning && !isPaused,
+                    onToggle = { viewModel.setPomodoroEnabled(it) },
+                    onWork = { viewModel.setPomodoroWorkMinutes(it) },
+                    onBreak = { viewModel.setPomodoroBreakMinutes(it) },
+                    onLongBreak = { viewModel.setPomodoroLongBreakMinutes(it) },
+                    onCycles = { viewModel.setPomodoroCycles(it) }
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -243,7 +274,41 @@ fun FocusScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(48.dp))
+            if (pomodoroEnabled && (isRunning || isPaused)) {
+                Spacer(modifier = Modifier.height(28.dp))
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = arcColor.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, arcColor.copy(alpha = 0.3f))
+                ) {
+                    Text(
+                        text = when (focusPhase) {
+                            com.rollcall.app.viewmodel.FocusPhase.WORK -> "FOCUS · CYCLE ${pomodoroCycle + 1}"
+                            com.rollcall.app.viewmodel.FocusPhase.SHORT_BREAK -> "SHORT BREAK"
+                            com.rollcall.app.viewmodel.FocusPhase.LONG_BREAK -> "LONG BREAK"
+                        },
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        color = arcColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    repeat(pomodoroCycles.coerceIn(1, 8)) { i ->
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(if (i < pomodoroCycle) Sage else colors.surfaceMuted)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            } else {
+                Spacer(modifier = Modifier.height(48.dp))
+            }
 
             Box(contentAlignment = Alignment.Center) {
                 // Timer Pulse animation
@@ -263,7 +328,7 @@ fun FocusScreen(
                 Canvas(modifier = Modifier.size(240.dp)) {
                     val pulseWidth = pulseWidthState?.value ?: 7.6f
                     drawArc(
-                        color = Sage.copy(alpha = 0.1f),
+                        color = arcColor.copy(alpha = 0.1f),
                         startAngle = 0f,
                         sweepAngle = 360f,
                         useCenter = false,
@@ -274,7 +339,7 @@ fun FocusScreen(
                         (timeLeft.toFloat() / sessionDurationMillis.toFloat()) * 360f
                     } else 0f
                     drawArc(
-                        color = Sage,
+                        color = arcColor,
                         startAngle = -90f,
                         sweepAngle = sweep,
                         useCenter = false,
@@ -290,7 +355,7 @@ fun FocusScreen(
 
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(Sage, Color.Transparent),
+                                colors = listOf(arcColor, Color.Transparent),
                                 center = androidx.compose.ui.geometry.Offset(x, y),
                                 radius = 10.dp.toPx()
                             ),
@@ -320,6 +385,12 @@ fun FocusScreen(
                             SanctuaryHaptics.tick(haptic)
                             viewModel.pauseFocusTimer()
                         }) { Text("Pause") }
+                        if (pomodoroEnabled) {
+                            OutlinedButton(onClick = {
+                                SanctuaryHaptics.tick(haptic)
+                                viewModel.skipFocusPhase()
+                            }) { Text(if (isBreak) "Skip break" else "Skip") }
+                        }
                         Button(onClick = {
                             SanctuaryHaptics.cost(haptic)
                             viewModel.stopFocusTimer()
@@ -516,6 +587,101 @@ private fun DurationPickerRow(
             color = colors.inkFaint,
             modifier = Modifier.padding(top = 8.dp)
         )
+    }
+}
+
+@Composable
+private fun PomodoroConfig(
+    enabled: Boolean,
+    workMinutes: Int,
+    breakMinutes: Int,
+    longBreakMinutes: Int,
+    cycles: Int,
+    editable: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onWork: (Int) -> Unit,
+    onBreak: (Int) -> Unit,
+    onLongBreak: (Int) -> Unit,
+    onCycles: (Int) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.surfaceMuted)
+            .padding(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("POMODORO CYCLES", fontSize = 10.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Auto work / break rhythm",
+                    fontSize = 11.sp,
+                    color = colors.inkFaint
+                )
+            }
+            Switch(
+                checked = enabled,
+                onCheckedChange = {
+                    SanctuaryHaptics.tick(haptic)
+                    onToggle(it)
+                }
+            )
+        }
+        AnimatedVisibility(visible = enabled) {
+            Column {
+                Spacer(modifier = Modifier.height(12.dp))
+                Stepper("Work", workMinutes, "m", editable, { onWork(workMinutes - 5) }, { onWork(workMinutes + 5) })
+                Stepper("Break", breakMinutes, "m", editable, { onBreak(breakMinutes - 1) }, { onBreak(breakMinutes + 1) })
+                Stepper("Long break", longBreakMinutes, "m", editable, { onLongBreak(longBreakMinutes - 5) }, { onLongBreak(longBreakMinutes + 5) })
+                Stepper("Cycles till long", cycles, "", editable, { onCycles(cycles - 1) }, { onCycles(cycles + 1) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun Stepper(
+    label: String,
+    value: Int,
+    unit: String,
+    enabled: Boolean,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, fontSize = 13.sp, color = colors.ink)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            IconButton(
+                onClick = { SanctuaryHaptics.tick(haptic); onMinus() },
+                enabled = enabled,
+                modifier = Modifier.size(32.dp)
+            ) { Text("–", fontSize = 18.sp, color = if (enabled) colors.ink else colors.inkFaint) }
+            Text(
+                "$value$unit",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = MonoFont,
+                color = colors.ink,
+                modifier = Modifier.widthIn(min = 36.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+            IconButton(
+                onClick = { SanctuaryHaptics.tick(haptic); onPlus() },
+                enabled = enabled,
+                modifier = Modifier.size(32.dp)
+            ) { Text("+", fontSize = 18.sp, color = if (enabled) colors.ink else colors.inkFaint) }
+        }
     }
 }
 

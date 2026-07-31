@@ -56,6 +56,11 @@ class UserPreferencesRepository(private val context: Context) {
         val SANCTUARY_COMPACT_LOGS = booleanPreferencesKey("sanctuary_compact_logs")
         val SANCTUARY_SECTION_ORDER = androidx.datastore.preferences.core.stringPreferencesKey("sanctuary_section_order")
         val FOCUS_SHOW_ASSETS = booleanPreferencesKey("focus_show_assets")
+        val POMODORO_ENABLED = booleanPreferencesKey("pomodoro_enabled")
+        val POMODORO_WORK_MINUTES = intPreferencesKey("pomodoro_work_minutes")
+        val POMODORO_BREAK_MINUTES = intPreferencesKey("pomodoro_break_minutes")
+        val POMODORO_LONG_BREAK_MINUTES = intPreferencesKey("pomodoro_long_break_minutes")
+        val POMODORO_CYCLES = intPreferencesKey("pomodoro_cycles")
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -217,6 +222,12 @@ class UserPreferencesRepository(private val context: Context) {
         .map { preferences ->
             preferences[PreferencesKeys.FOCUS_SHOW_ASSETS] ?: true
         }
+
+    val pomodoroEnabled: Flow<Boolean> = prefs.map { it[PreferencesKeys.POMODORO_ENABLED] ?: false }
+    val pomodoroWorkMinutes: Flow<Int> = prefs.map { it[PreferencesKeys.POMODORO_WORK_MINUTES] ?: 25 }
+    val pomodoroBreakMinutes: Flow<Int> = prefs.map { it[PreferencesKeys.POMODORO_BREAK_MINUTES] ?: 5 }
+    val pomodoroLongBreakMinutes: Flow<Int> = prefs.map { it[PreferencesKeys.POMODORO_LONG_BREAK_MINUTES] ?: 15 }
+    val pomodoroCycles: Flow<Int> = prefs.map { it[PreferencesKeys.POMODORO_CYCLES] ?: 4 }
 
     suspend fun setOnboardingShown() {
         context.dataStore.edit { preferences ->
@@ -413,6 +424,26 @@ class UserPreferencesRepository(private val context: Context) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.FOCUS_SHOW_ASSETS] = enabled
         }
+    }
+
+    suspend fun setPomodoroEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.POMODORO_ENABLED] = enabled }
+    }
+
+    suspend fun setPomodoroWorkMinutes(minutes: Int) {
+        context.dataStore.edit { it[PreferencesKeys.POMODORO_WORK_MINUTES] = minutes.coerceIn(5, 90) }
+    }
+
+    suspend fun setPomodoroBreakMinutes(minutes: Int) {
+        context.dataStore.edit { it[PreferencesKeys.POMODORO_BREAK_MINUTES] = minutes.coerceIn(1, 30) }
+    }
+
+    suspend fun setPomodoroLongBreakMinutes(minutes: Int) {
+        context.dataStore.edit { it[PreferencesKeys.POMODORO_LONG_BREAK_MINUTES] = minutes.coerceIn(5, 45) }
+    }
+
+    suspend fun setPomodoroCycles(cycles: Int) {
+        context.dataStore.edit { it[PreferencesKeys.POMODORO_CYCLES] = cycles.coerceIn(2, 8) }
     }
 
     suspend fun saveFocusPresets(presets: List<com.rollcall.app.model.FocusPreset>) {
