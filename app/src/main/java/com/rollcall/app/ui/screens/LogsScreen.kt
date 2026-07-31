@@ -174,9 +174,9 @@ private fun LogRow(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val statusColor = when (entry.status) {
-                    AttendanceStatus.PRESENT -> Sage
-                    AttendanceStatus.ABSENT -> Terracotta
-                    AttendanceStatus.NOCLASS -> Slate
+                    AttendanceStatus.PRESENT -> colors.present
+                    AttendanceStatus.ABSENT -> colors.absent
+                    AttendanceStatus.NOCLASS -> colors.void
                 }
                 Text(
                     text = entry.status.key.uppercase(),

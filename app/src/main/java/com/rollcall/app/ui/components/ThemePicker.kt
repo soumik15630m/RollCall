@@ -57,6 +57,7 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
     val quietStart by viewModel.quietStartHour.collectAsState()
     val quietEnd by viewModel.quietEndHour.collectAsState()
     val quietEnabled = quietStart >= 0 && quietEnd >= 0
+    val cornerRadius by viewModel.cornerRadius.collectAsState()
 
     Column {
         Text("APPEARANCE", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
@@ -101,6 +102,18 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
             ColorPickerRow("Surface", spec.surface) { viewModel.setCustomTheme(encodeCustomTheme(spec.copy(surface = it))) }
             ColorPickerRow("Text", spec.ink) { viewModel.setCustomTheme(encodeCustomTheme(spec.copy(ink = it))) }
             ColorPickerRow("Accent", spec.accent) { viewModel.setCustomTheme(encodeCustomTheme(spec.copy(accent = it))) }
+            ColorPickerRow("Present", spec.present) { viewModel.setCustomTheme(encodeCustomTheme(spec.copy(present = it))) }
+            ColorPickerRow("Absent", spec.absent) { viewModel.setCustomTheme(encodeCustomTheme(spec.copy(absent = it))) }
+            ColorPickerRow("No class", spec.void) { viewModel.setCustomTheme(encodeCustomTheme(spec.copy(void = it))) }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("CORNERS", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(8 to "Sharp", 16 to "Soft", 24 to "Rounded", 36 to "Pill").forEach { (value, label) ->
+                ChoiceChip(label = label, selected = cornerRadius == value) { viewModel.setCornerRadius(value) }
+            }
         }
 
         Spacer(Modifier.height(18.dp))

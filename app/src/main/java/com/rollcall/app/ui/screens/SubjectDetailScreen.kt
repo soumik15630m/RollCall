@@ -59,7 +59,7 @@ fun SubjectDetailScreen(
     val pct = pctOf(cd.attended, cd.conducted)
     val plan = bunkPlan(cd.conducted, cd.attended, rem, state.settings.target)
     var skipPreview by remember { mutableStateOf(1) }
-    val color = toneForPct(cd.conducted, pct, state.settings.target).toColor()
+    val color = toneForPct(cd.conducted, pct, state.settings.target).toColor(colors)
     val isDark = isSystemInDarkTheme()
 
     var viewDate by remember { mutableStateOf(LocalDate.now().withDayOfMonth(1)) }
@@ -185,10 +185,10 @@ fun SubjectDetailScreen(
                 .padding(bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            BreakdownItem(stringResource(R.string.present), cd.present, Sage, Modifier.weight(1f))
-            BreakdownItem(stringResource(R.string.absent), cd.absent, Terracotta, Modifier.weight(1f))
-            BreakdownItem(stringResource(R.string.noclass), cd.noclass, Slate, Modifier.weight(1f))
-            BreakdownItem(stringResource(R.string.left), rem, Sand, Modifier.weight(1f))
+            BreakdownItem(stringResource(R.string.present), cd.present, colors.present, Modifier.weight(1f))
+            BreakdownItem(stringResource(R.string.absent), cd.absent, colors.absent, Modifier.weight(1f))
+            BreakdownItem(stringResource(R.string.noclass), cd.noclass, colors.void, Modifier.weight(1f))
+            BreakdownItem(stringResource(R.string.left), rem, colors.warn, Modifier.weight(1f))
         }
 
         BentoCard {
@@ -490,7 +490,7 @@ private fun SubjectMiniGrid(state: com.rollcall.app.model.AppState, subjectId: S
                 var mod: Modifier = Modifier
                     .aspectRatio(1f)
                     .clip(shape)
-                    .background(status.fillColor(isDark))
+                    .background(status.fillColor(colors))
 
                 mod = if (status == SubjectDayStatus.HOLIDAY) {
                     mod.dashedBorder(Sand, 10.dp)
@@ -503,7 +503,7 @@ private fun SubjectMiniGrid(state: com.rollcall.app.model.AppState, subjectId: S
                         text = "$day",
                         fontFamily = MonoFont,
                         fontSize = 12.sp,
-                        color = status.textColor()
+                        color = status.textColor(colors)
                     )
                 }
             }

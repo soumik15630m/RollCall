@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.rollcall.app.data.preferences.UserPreferencesRepository
 
 val DisplayFont = FontFamily.Serif
@@ -27,6 +28,7 @@ fun RollCallTheme(content: @Composable () -> Unit) {
     val themeMode by prefs.themeMode.collectAsState(initial = THEME_MODE_SYSTEM)
     val customJson by prefs.customTheme.collectAsState(initial = "")
     val fontScale by prefs.fontScale.collectAsState(initial = 1.0f)
+    val cornerRadius by prefs.cornerRadius.collectAsState(initial = 24)
     val systemDark = isSystemInDarkTheme()
 
     val rc = remember(selectedTheme, themeMode, customJson, systemDark) {
@@ -41,6 +43,7 @@ fun RollCallTheme(content: @Composable () -> Unit) {
 
     CompositionLocalProvider(
         LocalRollCallColors provides rc,
+        LocalCornerRadius provides cornerRadius.dp,
         LocalDensity provides scaledDensity
     ) {
         MaterialTheme(

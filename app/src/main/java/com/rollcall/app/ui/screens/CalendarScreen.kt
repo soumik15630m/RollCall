@@ -382,7 +382,7 @@ private fun DayCell(
 
     val bgColor by animateColorAsState(
         targetValue = when (mode) {
-            CalendarMode.LEDGER -> attendanceStatus.fillColor(isDark)
+            CalendarMode.LEDGER -> attendanceStatus.fillColor(colors)
             CalendarMode.SPIRIT -> if (allRitualsDone) Sage.copy(alpha = 0.2f) else Color.Transparent
             else -> Color.Transparent
         },
@@ -410,7 +410,7 @@ private fun DayCell(
             fontFamily = MonoFont,
             fontSize = 13.sp,
             fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-            color = if (isToday) Sand else (if (mode == CalendarMode.LEDGER) attendanceStatus.textColor() else (colors.ink))
+            color = if (isToday) colors.warn else (if (mode == CalendarMode.LEDGER) attendanceStatus.textColor(colors) else (colors.ink))
         )
 
         // Tactical Indicator
@@ -466,10 +466,10 @@ private fun DateDetailSheetContent(state: AppState, dateKey: String, viewModel: 
                         null -> "Attendance not yet marked"
                     },
                     accent = when (status) {
-                        AttendanceStatus.PRESENT -> Sage
-                        AttendanceStatus.ABSENT -> Terracotta
-                        AttendanceStatus.NOCLASS -> Slate
-                        null -> Sand
+                        AttendanceStatus.PRESENT -> colors.present
+                        AttendanceStatus.ABSENT -> colors.absent
+                        AttendanceStatus.NOCLASS -> colors.void
+                        null -> colors.warn
                     },
                     completed = status == AttendanceStatus.PRESENT
                 )

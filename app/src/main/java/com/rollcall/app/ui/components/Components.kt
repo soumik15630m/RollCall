@@ -319,17 +319,18 @@ fun BentoCard(
     val reducedMotion = LocalReducedMotion.current
     val scaleState = if (reducedMotion) remember { mutableStateOf(1f) } else CalmMotion.pressScale(pressed, label = "bento_press_scale")
     val scale by scaleState
+    val shape = RoundedCornerShape(LocalCornerRadius.current)
 
     val baseModifier = modifier
         .shadow(
             elevation = if (isDark) 0.dp else 2.dp,
-            shape = RoundedCornerShape(24.dp),
+            shape = shape,
             clip = false
         )
-        .clip(RoundedCornerShape(24.dp))
+        .clip(shape)
         .background(MaterialTheme.colorScheme.surface)
-        .then(if (border != null) Modifier.border(border, RoundedCornerShape(24.dp)) else {
-            if (isDark) Modifier.border(1.dp, Color.White.copy(alpha = 0.05f), RoundedCornerShape(24.dp)) else Modifier
+        .then(if (border != null) Modifier.border(border, shape) else {
+            if (isDark) Modifier.border(1.dp, Color.White.copy(alpha = 0.05f), shape) else Modifier
         })
         .graphicsLayer {
             scaleX = scale
@@ -382,15 +383,15 @@ fun PanControl(status: AttendanceStatus?, onSet: (AttendanceStatus) -> Unit) {
                 )
             }
     ) {
-        PanSegment("P", status == AttendanceStatus.PRESENT, Sage) {
+        PanSegment("P", status == AttendanceStatus.PRESENT, colors.present) {
             SanctuaryHaptics.success(haptic)
             onSet(AttendanceStatus.PRESENT)
         }
-        PanSegment("A", status == AttendanceStatus.ABSENT, Terracotta) {
+        PanSegment("A", status == AttendanceStatus.ABSENT, colors.absent) {
             SanctuaryHaptics.cost(haptic)
             onSet(AttendanceStatus.ABSENT)
         }
-        PanSegment("N", status == AttendanceStatus.NOCLASS, Slate) {
+        PanSegment("N", status == AttendanceStatus.NOCLASS, colors.void) {
             SanctuaryHaptics.neutral(haptic)
             onSet(AttendanceStatus.NOCLASS)
         }

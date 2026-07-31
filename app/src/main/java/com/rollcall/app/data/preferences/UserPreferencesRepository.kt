@@ -29,6 +29,7 @@ class UserPreferencesRepository(private val context: Context) {
         val WEEK_START_MONDAY = booleanPreferencesKey("week_start_monday")
         val QUIET_START_HOUR = intPreferencesKey("quiet_start_hour")
         val QUIET_END_HOUR = intPreferencesKey("quiet_end_hour")
+        val CORNER_RADIUS = intPreferencesKey("corner_radius")
         val SANCTUARY_NAME = androidx.datastore.preferences.core.stringPreferencesKey("sanctuary_name")
         val FOCUS_AMBIENCE = androidx.datastore.preferences.core.stringPreferencesKey("focus_ambience")
         val FOCUS_DURATION_MINUTES = intPreferencesKey("focus_duration_minutes")
@@ -102,6 +103,7 @@ class UserPreferencesRepository(private val context: Context) {
     // -1 == disabled. When both are set, notifications are suppressed inside [start, end).
     val quietStartHour: Flow<Int> = prefs.map { it[PreferencesKeys.QUIET_START_HOUR] ?: -1 }
     val quietEndHour: Flow<Int> = prefs.map { it[PreferencesKeys.QUIET_END_HOUR] ?: -1 }
+    val cornerRadius: Flow<Int> = prefs.map { it[PreferencesKeys.CORNER_RADIUS] ?: 24 }
 
     val sanctuaryName: Flow<String> = prefs
         .map { preferences ->
@@ -242,6 +244,12 @@ class UserPreferencesRepository(private val context: Context) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.QUIET_START_HOUR] = startHour
             preferences[PreferencesKeys.QUIET_END_HOUR] = endHour
+        }
+    }
+
+    suspend fun setCornerRadius(dp: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.CORNER_RADIUS] = dp.coerceIn(0, 40)
         }
     }
 

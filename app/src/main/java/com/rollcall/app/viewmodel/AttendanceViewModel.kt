@@ -88,6 +88,9 @@ class AttendanceViewModel @Inject constructor(
     val quietEndHour: StateFlow<Int> = userPreferencesRepository.quietEndHour
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), -1)
 
+    val cornerRadius: StateFlow<Int> = userPreferencesRepository.cornerRadius
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 24)
+
     val taskViewMode: StateFlow<String> = userPreferencesRepository.taskViewMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Active")
 
@@ -206,6 +209,10 @@ class AttendanceViewModel @Inject constructor(
 
     fun setQuietHours(startHour: Int, endHour: Int) {
         viewModelScope.launch { userPreferencesRepository.setQuietHours(startHour, endHour) }
+    }
+
+    fun setCornerRadius(dp: Int) {
+        viewModelScope.launch { userPreferencesRepository.setCornerRadius(dp) }
     }
 
     fun setReducedMotion(enabled: Boolean) {

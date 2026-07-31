@@ -59,7 +59,11 @@ data class CustomThemeSpec(
     val accent: Int = 0xFF889E81.toInt(),
     val secondary: Int = 0xFFC28E7E.toInt(),
     val tertiary: Int = 0xFF747B88.toInt(),
-    val warn: Int = 0xFFD2B48C.toInt()
+    val warn: Int = 0xFFD2B48C.toInt(),
+    // Attendance status colours default to the semantic green/red/grey.
+    val present: Int = 0xFF889E81.toInt(),
+    val absent: Int = 0xFFC28E7E.toInt(),
+    val void: Int = 0xFF747B88.toInt()
 ) {
     fun toColors(): RollCallColors {
         val bg = Color(background)
@@ -78,6 +82,9 @@ data class CustomThemeSpec(
             tertiary = Color(tertiary),
             warn = Color(warn),
             onAccent = onColorFor(acc),
+            present = Color(present),
+            absent = Color(absent),
+            void = Color(void),
             isDark = bg.luminance() < 0.5f
         )
     }

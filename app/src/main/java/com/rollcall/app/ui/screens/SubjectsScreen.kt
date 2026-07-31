@@ -115,7 +115,7 @@ private fun SubjectsList(
                 subjectIds.forEach { sid ->
                     val cd = subjectTotals[sid] ?: com.rollcall.app.data.SubjectTotals()
                     val pct = pctOf(cd.attended, cd.conducted)
-                    val color = toneForPct(cd.conducted, pct, state.settings.target).toColor()
+                    val color = toneForPct(cd.conducted, pct, state.settings.target).toColor(colors)
 
                     val isStudying = isFocusRunning && focusSubjectId == sid
 
