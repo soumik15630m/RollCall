@@ -73,7 +73,8 @@ data class TaskEntity(
     val estimatedMinutes: Int = 0,
     val recurrenceInterval: String = "none", // "none", "daily", "weekly"
     val createdAt: Long = System.currentTimeMillis(),
-    val notes: String = ""
+    val notes: String = "",
+    val completedAt: Long = 0L // epoch millis of last completion; 0 = never completed
 )
 
 @Entity(

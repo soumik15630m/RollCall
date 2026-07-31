@@ -124,8 +124,8 @@ interface AttendanceDao {
         recurrenceInterval: String
     )
 
-    @Query("UPDATE tasks SET isCompleted = :completed WHERE id = :id")
-    suspend fun updateTaskStatus(id: String, completed: Boolean)
+    @Query("UPDATE tasks SET isCompleted = :completed, completedAt = :completedAt WHERE id = :id")
+    suspend fun updateTaskStatus(id: String, completed: Boolean, completedAt: Long)
 
     @Query("UPDATE tasks SET isArchived = 1 WHERE id = :id")
     suspend fun archiveTask(id: String)

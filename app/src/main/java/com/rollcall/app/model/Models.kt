@@ -95,7 +95,8 @@ data class Task(
     val estimatedMinutes: Int = 0,
     val recurrenceInterval: String = "none",
     val subtasks: List<Subtask> = emptyList(),
-    val notes: String = ""
+    val notes: String = "",
+    val completedAt: Long = 0L
 )
 
 @Serializable

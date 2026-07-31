@@ -394,6 +394,11 @@ fun TasksScreen(
                 }
             }
 
+            ProductivityStats(
+                tasks = tasks,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+            )
+
             if (visibleTasks.isEmpty()) {
                 EmptyState(text = "No tasks match this view. Tap + to add one.")
             } else {
@@ -556,6 +561,87 @@ fun TasksScreen(
                 selectedTask = null
             }
         )
+    }
+}
+
+@Composable
+private fun ProductivityStats(tasks: List<Task>, modifier: Modifier = Modifier) {
+    val today = remember { LocalDate.now() }
+    val zone = remember { java.time.ZoneId.systemDefault() }
+
+    val completedDates = remember(tasks) {
+        tasks.filter { it.completedAt > 0L }
+            .map { java.time.Instant.ofEpochMilli(it.completedAt).atZone(zone).toLocalDate() }
+    }
+    // Nothing completed yet → don't take up space.
+    if (completedDates.isEmpty()) return
+
+    val perDay = remember(completedDates) { completedDates.groupingBy { it }.eachCount() }
+    val doneToday = perDay[today] ?: 0
+    val week = remember(perDay) { (6 downTo 0).map { today.minusDays(it.toLong()) } }
+    val weekCounts = week.map { perDay[it] ?: 0 }
+    val weekTotal = weekCounts.sum()
+    val maxDay = (weekCounts.maxOrNull() ?: 0).coerceAtLeast(1)
+
+    // Completion streak: consecutive days ending today (or yesterday) with ≥1 completion.
+    val streak = remember(perDay) {
+        var count = 0
+        var cursor = today
+        if ((perDay[cursor] ?: 0) == 0) cursor = cursor.minusDays(1) // today can still be in progress
+        while ((perDay[cursor] ?: 0) > 0) {
+            count++
+            cursor = cursor.minusDays(1)
+        }
+        count
+    }
+
+    BentoCard(modifier = modifier) {
+        Text("PRODUCTIVITY", fontSize = 10.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            StatBlock(doneToday.toString(), "today")
+            StatBlock(weekTotal.toString(), "this week")
+            StatBlock(if (streak > 0) "${streak}d" else "—", "streak")
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().height(46.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            weekCounts.forEachIndexed { i, count ->
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height((4f + (count.toFloat() / maxDay) * 30f).dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(if (count > 0) Sage else colors.surfaceMuted)
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        week[i].dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.US).take(1),
+                        fontSize = 8.sp,
+                        color = colors.inkFaint
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatBlock(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = colors.ink, fontFamily = MonoFont)
+        Text(label, fontSize = 10.sp, color = colors.inkFaint)
     }
 }
 

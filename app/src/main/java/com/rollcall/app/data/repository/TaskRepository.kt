@@ -63,7 +63,7 @@ class TaskRepository(private val dao: AttendanceDao) {
 
     suspend fun toggleTaskCompletion(id: String, isCompleted: Boolean) {
         val task = dao.getTaskById(id)
-        dao.updateTaskStatus(id, isCompleted)
+        dao.updateTaskStatus(id, isCompleted, if (isCompleted) System.currentTimeMillis() else 0L)
         if (isCompleted && task != null && task.recurrenceInterval != "none" && task.dueDate.isNotBlank()) {
             createRecurringSuccessor(task)
         }
@@ -130,7 +130,8 @@ fun TaskEntity.toDomain(subtasks: List<Subtask>) = Task(
     estimatedMinutes = estimatedMinutes,
     recurrenceInterval = recurrenceInterval,
     subtasks = subtasks,
-    notes = notes
+    notes = notes,
+    completedAt = completedAt
 )
 
 fun Task.toEntity() = TaskEntity(
@@ -144,7 +145,8 @@ fun Task.toEntity() = TaskEntity(
     isArchived = isArchived,
     estimatedMinutes = estimatedMinutes,
     recurrenceInterval = recurrenceInterval,
-    notes = notes
+    notes = notes,
+    completedAt = completedAt
 )
 
 fun SubtaskEntity.toDomain() = Subtask(
