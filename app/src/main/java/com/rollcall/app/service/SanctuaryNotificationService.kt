@@ -52,7 +52,7 @@ class SanctuaryNotificationService(private val context: Context) {
         }
     }
 
-    fun scheduleClassAlarms(state: AppState) {
+    fun scheduleClassAlarms(state: AppState, leadMinutes: Int = 5) {
         val today = todayKey()
         val dayKey = dayKeyFromDateKey(today)
         val slots = generateSlots(state.settings)
@@ -62,7 +62,7 @@ class SanctuaryNotificationService(private val context: Context) {
             if (p.subjectId.isNotEmpty()) {
                 val slot = slots.getOrNull(idx) ?: return@forEachIndexed
                 val classTime = LocalTime.of(slot.startMinutes / 60, slot.startMinutes % 60)
-                val reminderTime = classTime.minusMinutes(5)
+                val reminderTime = classTime.minusMinutes(leadMinutes.toLong())
 
                 val now = LocalDateTime.now()
                 val alarmDateTime = LocalDateTime.of(LocalDate.now(), reminderTime)

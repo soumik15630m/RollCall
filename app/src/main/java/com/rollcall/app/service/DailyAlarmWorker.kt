@@ -21,7 +21,9 @@ class DailyAlarmWorker(
         val notificationService = SanctuaryNotificationService(applicationContext)
 
         val state = repository.appState.first()
-        notificationService.scheduleClassAlarms(state)
+        val leadMinutes = com.rollcall.app.data.preferences.UserPreferencesRepository(applicationContext)
+            .reminderLeadMinutes.first()
+        notificationService.scheduleClassAlarms(state, leadMinutes)
 
         return Result.success()
     }

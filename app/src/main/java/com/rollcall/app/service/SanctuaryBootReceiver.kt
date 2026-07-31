@@ -19,7 +19,9 @@ class SanctuaryBootReceiver : BroadcastReceiver() {
 
             CoroutineScope(Dispatchers.IO).launch {
                 val state = repository.appState.first()
-                notificationService.scheduleClassAlarms(state)
+                val leadMinutes = com.rollcall.app.data.preferences.UserPreferencesRepository(context)
+                    .reminderLeadMinutes.first()
+                notificationService.scheduleClassAlarms(state, leadMinutes)
                 notificationService.scheduleHabitReminders(state)
             }
         }

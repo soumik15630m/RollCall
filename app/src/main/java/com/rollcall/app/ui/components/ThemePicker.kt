@@ -51,6 +51,8 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
     val selectedTheme by viewModel.selectedTheme.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val customJson by viewModel.customTheme.collectAsState()
+    val fontScale by viewModel.fontScale.collectAsState()
+    val reminderLead by viewModel.reminderLeadMinutes.collectAsState()
 
     Column {
         Text("APPEARANCE", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
@@ -95,6 +97,26 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
             ColorPickerRow("Surface", spec.surface) { viewModel.setCustomTheme(encodeCustomTheme(spec.copy(surface = it))) }
             ColorPickerRow("Text", spec.ink) { viewModel.setCustomTheme(encodeCustomTheme(spec.copy(ink = it))) }
             ColorPickerRow("Accent", spec.accent) { viewModel.setCustomTheme(encodeCustomTheme(spec.copy(accent = it))) }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("TEXT SIZE", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0.9f to "Small", 1.0f to "Default", 1.15f to "Large", 1.3f to "XL").forEach { (value, label) ->
+                ChoiceChip(label = label, selected = kotlin.math.abs(fontScale - value) < 0.001f) { viewModel.setFontScale(value) }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("CLASS REMINDER", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text("How long before each class to notify.", fontSize = 11.5.sp, color = colors.inkFaint)
+        Spacer(Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0 to "Off", 5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min").forEach { (value, label) ->
+                ChoiceChip(label = label, selected = reminderLead == value) { viewModel.setReminderLeadMinutes(value) }
+            }
         }
     }
 }

@@ -24,6 +24,8 @@ class UserPreferencesRepository(private val context: Context) {
         val SELECTED_THEME = androidx.datastore.preferences.core.stringPreferencesKey("selected_theme")
         val THEME_MODE = androidx.datastore.preferences.core.stringPreferencesKey("theme_mode")
         val CUSTOM_THEME = androidx.datastore.preferences.core.stringPreferencesKey("custom_theme")
+        val FONT_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("font_scale")
+        val REMINDER_LEAD_MINUTES = intPreferencesKey("reminder_lead_minutes")
         val SANCTUARY_NAME = androidx.datastore.preferences.core.stringPreferencesKey("sanctuary_name")
         val FOCUS_AMBIENCE = androidx.datastore.preferences.core.stringPreferencesKey("focus_ambience")
         val FOCUS_DURATION_MINUTES = intPreferencesKey("focus_duration_minutes")
@@ -77,6 +79,16 @@ class UserPreferencesRepository(private val context: Context) {
     val customTheme: Flow<String> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.CUSTOM_THEME] ?: ""
+        }
+
+    val fontScale: Flow<Float> = prefs
+        .map { preferences ->
+            preferences[PreferencesKeys.FONT_SCALE] ?: 1.0f
+        }
+
+    val reminderLeadMinutes: Flow<Int> = prefs
+        .map { preferences ->
+            preferences[PreferencesKeys.REMINDER_LEAD_MINUTES] ?: 5
         }
 
     val sanctuaryName: Flow<String> = prefs
@@ -193,6 +205,18 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setCustomTheme(json: String) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.CUSTOM_THEME] = json
+        }
+    }
+
+    suspend fun setFontScale(scale: Float) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.FONT_SCALE] = scale.coerceIn(0.8f, 1.4f)
+        }
+    }
+
+    suspend fun setReminderLeadMinutes(minutes: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.REMINDER_LEAD_MINUTES] = minutes.coerceIn(0, 120)
         }
     }
 

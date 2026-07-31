@@ -73,6 +73,12 @@ class AttendanceViewModel @Inject constructor(
     val customTheme: StateFlow<String> = userPreferencesRepository.customTheme
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
+    val fontScale: StateFlow<Float> = userPreferencesRepository.fontScale
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1.0f)
+
+    val reminderLeadMinutes: StateFlow<Int> = userPreferencesRepository.reminderLeadMinutes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 5)
+
     val taskViewMode: StateFlow<String> = userPreferencesRepository.taskViewMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Active")
 
@@ -175,6 +181,14 @@ class AttendanceViewModel @Inject constructor(
 
     fun setCustomTheme(json: String) {
         viewModelScope.launch { userPreferencesRepository.setCustomTheme(json) }
+    }
+
+    fun setFontScale(scale: Float) {
+        viewModelScope.launch { userPreferencesRepository.setFontScale(scale) }
+    }
+
+    fun setReminderLeadMinutes(minutes: Int) {
+        viewModelScope.launch { userPreferencesRepository.setReminderLeadMinutes(minutes) }
     }
 
     fun setReducedMotion(enabled: Boolean) {
@@ -290,7 +304,7 @@ class AttendanceViewModel @Inject constructor(
 
     val state: StateFlow<AppState> = repository.appState
         .onEach {
-            notificationService.scheduleClassAlarms(it)
+            notificationService.scheduleClassAlarms(it, reminderLeadMinutes.value)
             notificationService.scheduleHabitReminders(it)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppState())

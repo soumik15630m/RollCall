@@ -8,7 +8,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Density
 import com.rollcall.app.data.preferences.UserPreferencesRepository
 
 val DisplayFont = FontFamily.Serif
@@ -24,13 +26,23 @@ fun RollCallTheme(content: @Composable () -> Unit) {
     val selectedTheme by prefs.selectedTheme.collectAsState(initial = "japandi")
     val themeMode by prefs.themeMode.collectAsState(initial = THEME_MODE_SYSTEM)
     val customJson by prefs.customTheme.collectAsState(initial = "")
+    val fontScale by prefs.fontScale.collectAsState(initial = 1.0f)
     val systemDark = isSystemInDarkTheme()
 
     val rc = remember(selectedTheme, themeMode, customJson, systemDark) {
         resolveThemeColors(selectedTheme, themeMode, customJson, systemDark)
     }
 
-    CompositionLocalProvider(LocalRollCallColors provides rc) {
+    // Apply the user's font-scale multiplier on top of the system setting, app-wide.
+    val baseDensity = LocalDensity.current
+    val scaledDensity = remember(baseDensity, fontScale) {
+        Density(baseDensity.density, baseDensity.fontScale * fontScale)
+    }
+
+    CompositionLocalProvider(
+        LocalRollCallColors provides rc,
+        LocalDensity provides scaledDensity
+    ) {
         MaterialTheme(
             colorScheme = rc.toColorScheme(),
             content = content
