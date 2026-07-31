@@ -26,9 +26,9 @@ class TaskRepository(private val dao: AttendanceDao) {
         else combine(flows) { it.toList() }
     }
 
-    suspend fun addTask(title: String, dueDate: String, dueTime: String, priority: TaskPriority, subjectId: String, estimatedMinutes: Int = 0, recurrenceInterval: String = "none", notes: String = "") {
+    suspend fun addTask(title: String, dueDate: String, dueTime: String, priority: TaskPriority, subjectId: String, estimatedMinutes: Int = 0, recurrenceInterval: String = "none", notes: String = "", labels: String = "") {
         val id = UUID.randomUUID().toString().take(8)
-        dao.insertTask(TaskEntity(id, title, dueDate, dueTime, priority.level, subjectId, estimatedMinutes = estimatedMinutes, recurrenceInterval = recurrenceInterval, notes = notes))
+        dao.insertTask(TaskEntity(id, title, dueDate, dueTime, priority.level, subjectId, estimatedMinutes = estimatedMinutes, recurrenceInterval = recurrenceInterval, notes = notes, labels = labels))
 
         // Schedule Proximity Nudge if high priority
         if (priority == TaskPriority.HIGH) {
@@ -57,7 +57,9 @@ class TaskRepository(private val dao: AttendanceDao) {
             isCompleted = task.isCompleted,
             isArchived = task.isArchived,
             estimatedMinutes = task.estimatedMinutes,
-            recurrenceInterval = task.recurrenceInterval
+            recurrenceInterval = task.recurrenceInterval,
+            notes = task.notes,
+            labels = task.labels.joinToString(",")
         )
     }
 
@@ -131,7 +133,8 @@ fun TaskEntity.toDomain(subtasks: List<Subtask>) = Task(
     recurrenceInterval = recurrenceInterval,
     subtasks = subtasks,
     notes = notes,
-    completedAt = completedAt
+    completedAt = completedAt,
+    labels = labels.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 )
 
 fun Task.toEntity() = TaskEntity(
@@ -146,7 +149,8 @@ fun Task.toEntity() = TaskEntity(
     estimatedMinutes = estimatedMinutes,
     recurrenceInterval = recurrenceInterval,
     notes = notes,
-    completedAt = completedAt
+    completedAt = completedAt,
+    labels = labels.joinToString(",")
 )
 
 fun SubtaskEntity.toDomain() = Subtask(

@@ -205,7 +205,8 @@ fun TasksScreen(
                 .filter { task ->
                     query.isBlank() ||
                         task.title.lowercase().contains(query) ||
-                        state.subjectName(task.subjectId).lowercase().contains(query)
+                        state.subjectName(task.subjectId).lowercase().contains(query) ||
+                        task.labels.any { it.lowercase().contains(query) }
                 }
                 .sortedWith(taskComparator(sortMode) { id -> state.subjectName(id) })
                 .toList()
@@ -475,7 +476,8 @@ fun TasksScreen(
                     subjectId = draft.subjectId,
                     estimatedMinutes = draft.estimatedMinutes,
                     recurrenceInterval = draft.recurrenceInterval,
-                    notes = draft.notes
+                    notes = draft.notes,
+                    labels = draft.labels.joinToString(",")
                 )
                 showAddDialog = false
             }
@@ -494,7 +496,8 @@ fun TasksScreen(
                 priority = task.priority,
                 estimatedMinutes = task.estimatedMinutes,
                 recurrenceInterval = task.recurrenceInterval,
-                notes = task.notes
+                notes = task.notes,
+                labels = task.labels
             ),
             titleText = "Edit Task",
             confirmText = "Save",
@@ -508,7 +511,8 @@ fun TasksScreen(
                         priority = draft.priority,
                         estimatedMinutes = draft.estimatedMinutes,
                         recurrenceInterval = draft.recurrenceInterval,
-                        notes = draft.notes
+                        notes = draft.notes,
+                        labels = draft.labels
                     )
                 )
                 editingTask = null
@@ -802,6 +806,25 @@ private fun TaskItem(
                             fontFamily = MonoFont
                         )
                     }
+                    if (task.labels.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .padding(top = 6.dp)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            task.labels.forEach { label ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Sage.copy(alpha = 0.14f))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Text("#$label", fontSize = 10.sp, color = Sage, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 if (!task.isCompleted && task.dueTime.isNotEmpty()) {
@@ -986,7 +1009,8 @@ data class TaskDraft(
     val priority: TaskPriority,
     val estimatedMinutes: Int,
     val recurrenceInterval: String,
-    val notes: String = ""
+    val notes: String = "",
+    val labels: List<String> = emptyList()
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1022,6 +1046,7 @@ fun TaskEditorDialog(
     var estimatedMinutes by remember(initialDraft) { mutableStateOf(seed.estimatedMinutes.toString()) }
     var recurrenceInterval by remember(initialDraft) { mutableStateOf(seed.recurrenceInterval) }
     var notes by remember(initialDraft) { mutableStateOf(seed.notes) }
+    var labelsText by remember(initialDraft) { mutableStateOf(seed.labels.joinToString(", ")) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -1040,6 +1065,14 @@ fun TaskEditorDialog(
                     onValueChange = { notes = it },
                     label = { Text("Notes (optional)") },
                     minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = labelsText,
+                    onValueChange = { labelsText = it },
+                    label = { Text("Labels (comma separated)") },
+                    placeholder = { Text("exam, revision") },
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -1128,7 +1161,8 @@ fun TaskEditorDialog(
                             priority = priority,
                             estimatedMinutes = estimatedMinutes.toIntOrNull() ?: 0,
                             recurrenceInterval = recurrenceInterval,
-                            notes = notes.trim()
+                            notes = notes.trim(),
+                            labels = labelsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
                         )
                     )
                 },

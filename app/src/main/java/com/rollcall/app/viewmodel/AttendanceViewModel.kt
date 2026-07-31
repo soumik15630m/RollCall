@@ -963,10 +963,11 @@ class AttendanceViewModel @Inject constructor(
         subjectId: String,
         estimatedMinutes: Int = 0,
         recurrenceInterval: String = "none",
-        notes: String = ""
+        notes: String = "",
+        labels: String = ""
     ) {
         viewModelScope.launch {
-            taskRepository.addTask(title, dueDate, dueTime, priority, subjectId, estimatedMinutes, recurrenceInterval, notes)
+            taskRepository.addTask(title, dueDate, dueTime, priority, subjectId, estimatedMinutes, recurrenceInterval, notes, labels)
             recordEcosystemEvent("Tasks", "Added task", title)
         }
     }

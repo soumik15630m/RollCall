@@ -22,7 +22,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SubtaskEntity::class,
         RitualMarkEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 abstract class RollCallDatabase : RoomDatabase() {
@@ -46,6 +46,13 @@ abstract class RollCallDatabase : RoomDatabase() {
             }
         }
 
+        // 9 -> 10: comma-separated free-text labels on tasks.
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN labels TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getDatabase(context: Context): RollCallDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -56,7 +63,7 @@ abstract class RollCallDatabase : RoomDatabase() {
                     // Never destroy user data on upgrade: every future schema bump must ship a
                     // Migration (schemas are exported to app/schemas for this). Downgrades — which
                     // only happen when a user sideloads an older build — fall back to a rebuild.
-                    .addMigrations(MIGRATION_7_8, MIGRATION_8_9)
+                    .addMigrations(MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                     .fallbackToDestructiveMigrationOnDowngrade()
                     .build()
                 INSTANCE = instance
