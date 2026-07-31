@@ -359,6 +359,8 @@ fun RollCallApp() {
                                 GoldenHaze()
                             }
 
+                            com.rollcall.app.ui.components.CelebrationHost(viewModel)
+
                             if (swipePreviewRoute != null) {
                                 SwipePreviewBanner(
                                     route = swipePreviewRoute!!,

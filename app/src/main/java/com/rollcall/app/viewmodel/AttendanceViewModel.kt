@@ -178,6 +178,15 @@ class AttendanceViewModel @Inject constructor(
     private val _ecosystemEvents = MutableStateFlow<List<EcosystemEvent>>(emptyList())
     val ecosystemEvents: StateFlow<List<EcosystemEvent>> = _ecosystemEvents.asStateFlow()
 
+    // One-shot milestone celebrations (goal reached, all tasks cleared, streaks). The UI hosts a
+    // transient confetti overlay that collects these.
+    private val _celebration = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val celebration = _celebration.asSharedFlow()
+
+    fun celebrate(message: String) {
+        _celebration.tryEmit(message)
+    }
+
     private fun recordEcosystemEvent(
         category: String,
         title: String,
@@ -918,6 +927,15 @@ class AttendanceViewModel @Inject constructor(
                 if (remainingTasks.isEmpty()) {
                     _inkRippleTrigger.emit(task.subjectId)
                 }
+
+                // Celebrate clearing every task that was due today (across all subjects).
+                val todayKey = com.rollcall.app.data.todayKey()
+                val dueToday = tasks.value.filter { !it.isArchived && it.dueDate == todayKey && it.id != id }
+                if (dueToday.isNotEmpty() && dueToday.all { it.isCompleted } &&
+                    (task.dueDate == todayKey)
+                ) {
+                    celebrate("All of today's tasks cleared! 🎉")
+                }
             }
         }
     }
@@ -1034,6 +1052,12 @@ class AttendanceViewModel @Inject constructor(
     fun saveFocusSession(subjectId: String, taskId: String? = null, durationMillis: Long) {
         viewModelScope.launch {
             val totalBefore = focusSessions.value.sumOf { it.durationMillis }
+            // Today's minutes before this session, to detect crossing the daily goal.
+            val zone = java.time.ZoneId.systemDefault()
+            val todayDate = java.time.LocalDate.now()
+            val todayBeforeMin = focusSessions.value.filter {
+                java.time.Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() == todayDate
+            }.sumOf { it.durationMillis } / 60000L
             focusRepository.saveSession(subjectId, taskId, durationMillis)
             val totalAfter = totalBefore + durationMillis
             recordEcosystemEvent(
@@ -1041,6 +1065,12 @@ class AttendanceViewModel @Inject constructor(
                 "Saved focus session",
                 "${durationMillis / 60000}m"
             )
+
+            val goal = focusDailyGoal.value.toLong()
+            val todayAfterMin = todayBeforeMin + durationMillis / 60000L
+            if (goal > 0 && todayBeforeMin < goal && todayAfterMin >= goal) {
+                celebrate("Daily focus goal reached — ${goal}m! 🌱")
+            }
 
             // Ritualized Focus: Mark Study/Focus rituals
             val studyRitual = rituals.value.find { it.name.contains("Study", ignoreCase = true) || it.name.contains("Focus", ignoreCase = true) }
