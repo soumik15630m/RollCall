@@ -26,6 +26,15 @@ sealed class NextClassStatus {
     data class Active(val period: Period, val subjectName: String, val isActiveNow: Boolean) : NextClassStatus()
 }
 
+/** Four-pillar snapshot of overall ecosystem health (0–100 each). */
+data class EcosystemHealth(
+    val attendance: Int = 100,
+    val rituals: Int = 100,
+    val tasks: Int = 100,
+    val focus: Int = 0,
+    val overall: Int = 0
+)
+
 @HiltViewModel
 class AttendanceViewModel @Inject constructor(
     private val repository: AttendanceRepository,
@@ -442,6 +451,35 @@ class AttendanceViewModel @Inject constructor(
 
         ((attendancePct + ritualsPct + tasksPct) / 3).toInt()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 100)
+
+    /** Unified four-pillar ecosystem health: attendance, rituals, tasks and today's focus. */
+    val ecosystemHealth: StateFlow<EcosystemHealth> =
+        combine(subjectTotals, rituals, tasks, focusSessions) { totals, ritualList, taskList, sessions ->
+            val attendance = if (totals.isNotEmpty()) {
+                val agg = totals.values.fold(com.rollcall.app.data.SubjectTotals()) { acc, t ->
+                    acc.attended += t.attended; acc.conducted += t.conducted; acc
+                }
+                pctOf(agg.attended, agg.conducted)
+            } else 100.0
+            val ritualsPct = if (ritualList.isNotEmpty()) {
+                ritualList.count { it.isDone }.toDouble() / ritualList.size * 100
+            } else 100.0
+            val tasksPct = if (taskList.isNotEmpty()) {
+                taskList.count { it.isCompleted }.toDouble() / taskList.size * 100
+            } else 100.0
+            val today = java.time.LocalDate.now()
+            val focusMinToday = sessions.filter {
+                java.time.Instant.ofEpochMilli(it.timestamp).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == today
+            }.sumOf { it.durationMillis } / 60000.0
+            val focusPct = (focusMinToday / 60.0 * 100).coerceIn(0.0, 100.0)
+            EcosystemHealth(
+                attendance = attendance.toInt(),
+                rituals = ritualsPct.toInt(),
+                tasks = tasksPct.toInt(),
+                focus = focusPct.toInt(),
+                overall = ((attendance + ritualsPct + tasksPct + focusPct) / 4).toInt()
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), EcosystemHealth())
 
     val currentStatus: StateFlow<NextClassStatus> = combine(state, attendance, settings) { appState, marks, currentSettings ->
         val today = com.rollcall.app.data.todayKey()

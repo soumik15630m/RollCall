@@ -3,8 +3,12 @@ package com.rollcall.app.ui.screens
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -40,6 +44,7 @@ fun SanctuaryScreen(
     val compactLogs by viewModel.sanctuaryCompactLogs.collectAsStateWithLifecycle()
     val sectionOrder by viewModel.sanctuarySectionOrder.collectAsStateWithLifecycle()
     val ecosystemEvents by viewModel.ecosystemEvents.collectAsStateWithLifecycle()
+    val ecosystemHealth by viewModel.ecosystemHealth.collectAsStateWithLifecycle()
     var openSubjectId by remember { mutableStateOf<String?>(null) }
     val heroModifier = with(sharedTransitionScope) {
         Modifier.sharedElement(
@@ -107,6 +112,25 @@ fun SanctuaryScreen(
                                 )
                             }
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+                    BentoCard {
+                        Text("ECOSYSTEM HEALTH", fontSize = 11.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                "${ecosystemHealth.overall}",
+                                fontFamily = DisplayFont, fontSize = 44.sp, fontWeight = FontWeight.Bold,
+                                color = colors.ink
+                            )
+                            Text("/100", fontSize = 14.sp, color = colors.inkFaint, modifier = Modifier.padding(bottom = 8.dp, start = 2.dp))
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        HealthPillar("Attendance", ecosystemHealth.attendance, Sage)
+                        HealthPillar("Rituals", ecosystemHealth.rituals, Terracotta)
+                        HealthPillar("Tasks", ecosystemHealth.tasks, Slate)
+                        HealthPillar("Focus today", ecosystemHealth.focus, Sand)
                     }
 
                     val today = todayKey()
@@ -255,6 +279,28 @@ fun SanctuaryScreen(
                 onBack = { openSubjectId = null },
                 sharedTransitionScope = sharedTransitionScope,
                 animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    }
+}
+
+@Composable
+private fun HealthPillar(label: String, value: Int, color: Color) {
+    Column(modifier = Modifier.padding(vertical = 5.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, fontSize = 12.sp, color = colors.inkDim)
+            Text("$value%", fontSize = 12.sp, fontFamily = MonoFont, color = color, fontWeight = FontWeight.Bold)
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Box(
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(colors.surfaceMuted)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth((value.coerceIn(0, 100)) / 100f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(color)
             )
         }
     }
