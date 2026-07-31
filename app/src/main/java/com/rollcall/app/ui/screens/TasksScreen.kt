@@ -153,6 +153,7 @@ fun TasksScreen(
     var editingTask by remember { mutableStateOf<Task?>(null) }
     var selectedTask by remember { mutableStateOf<Task?>(null) }
     var searchQuery by remember { mutableStateOf("") }
+    var quickAddText by remember { mutableStateOf("") }
     var selectedSubjectFilter by remember(initialSubjectFilter) { mutableStateOf(initialSubjectFilter) }
     // Local mirrors so the chips highlight instantly on tap, independent of the DataStore
     // write→read round-trip (kept in sync if the pref changes elsewhere).
@@ -266,6 +267,45 @@ fun TasksScreen(
                             }
                         }
                     }
+                )
+
+                val submitQuickAdd = {
+                    val raw = quickAddText.trim()
+                    if (raw.isNotBlank() && state.subjects.isNotEmpty()) {
+                        val parsed = com.rollcall.app.data.NaturalLanguageTaskParser.parse(raw)
+                        val resolvedSubject = parsed.subjectHint?.let { hint ->
+                            state.subjects.firstOrNull { it.name.equals(hint, ignoreCase = true) }
+                                ?: state.subjects.firstOrNull { it.name.contains(hint, ignoreCase = true) }
+                        }?.id ?: selectedSubjectFilter ?: state.subjects.first().id
+                        SanctuaryHaptics.success(haptic)
+                        viewModel.addTask(
+                            title = parsed.title,
+                            dueDate = parsed.dueDate,
+                            dueTime = parsed.dueTime,
+                            priority = parsed.priority ?: TaskPriority.MEDIUM,
+                            subjectId = resolvedSubject
+                        )
+                        quickAddText = ""
+                    }
+                }
+                OutlinedTextField(
+                    value = quickAddText,
+                    onValueChange = { quickAddText = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    singleLine = true,
+                    placeholder = { Text("Quick add: \"Essay tomorrow 5pm !high #History\"") },
+                    leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    trailingIcon = {
+                        AnimatedVisibility(visible = quickAddText.isNotBlank()) {
+                            IconButton(onClick = submitQuickAdd) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = "Add task", tint = Sage)
+                            }
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submitQuickAdd() })
                 )
 
                 if (!selectedSubjectFilter.isNullOrBlank()) {
