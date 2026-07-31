@@ -161,7 +161,9 @@ fun RitualsScreen(
             },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(bottom = 32.dp, end = 24.dp),
+                // Lift clear of the floating island that content now flows under.
+                .navigationBarsPadding()
+                .padding(bottom = 100.dp, end = 24.dp),
             containerColor = Sage,
             contentColor = Oatmeal,
             shape = RoundedCornerShape(20.dp)

@@ -24,6 +24,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -213,6 +214,8 @@ fun TasksScreen(
                     SanctuaryHaptics.success(haptic)
                     showAddDialog = true
                 },
+                // Lift clear of the floating island that content now flows under.
+                modifier = Modifier.navigationBarsPadding().padding(bottom = 92.dp),
                 containerColor = Sage,
                 contentColor = Oatmeal,
                 shape = RoundedCornerShape(20.dp)
