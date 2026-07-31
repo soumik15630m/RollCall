@@ -284,18 +284,16 @@ fun TasksScreen(
                     FilterPill(
                         label = "All Subjects",
                         active = selectedSubjectFilter == null,
-                        onClick = {
-                            if (selectedSubjectFilter != null) SanctuaryHaptics.tick(haptic)
-                            selectedSubjectFilter = null
-                        }
+                        onClick = { selectedSubjectFilter = null }
                     )
                     state.subjects.forEach { subject ->
                         FilterPill(
                             label = subject.name,
                             active = selectedSubjectFilter == subject.id,
                             onClick = {
-                                if (selectedSubjectFilter != subject.id) SanctuaryHaptics.tick(haptic)
-                                selectedSubjectFilter = subject.id
+                                // Toggle: re-tapping the active subject clears the filter.
+                                // (FilterPill already fires the haptic — don't double it.)
+                                selectedSubjectFilter = if (selectedSubjectFilter == subject.id) null else subject.id
                             }
                         )
                     }
@@ -313,8 +311,9 @@ fun TasksScreen(
                             label = mode.label,
                             active = viewMode == mode,
                             onClick = {
-                                if (viewMode != mode) SanctuaryHaptics.tick(haptic)
-                                viewModel.setTaskViewMode(mode.name)
+                                // Toggle: re-tapping the active view returns to the default (Active).
+                                val next = if (viewMode == mode) TaskViewMode.Active else mode
+                                viewModel.setTaskViewMode(next.name)
                             }
                         )
                     }
@@ -338,8 +337,9 @@ fun TasksScreen(
                             label = mode.label,
                             active = sortMode == mode,
                             onClick = {
-                                if (sortMode != mode) SanctuaryHaptics.tick(haptic)
-                                viewModel.setTaskSortMode(mode.name)
+                                // Toggle: re-tapping the active sort returns to the default (Due date).
+                                val next = if (sortMode == mode) TaskSortMode.DueDate else mode
+                                viewModel.setTaskSortMode(next.name)
                             }
                         )
                     }
