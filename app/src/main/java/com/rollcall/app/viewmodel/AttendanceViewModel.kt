@@ -115,6 +115,9 @@ class AttendanceViewModel @Inject constructor(
     val hapticsEnabled: StateFlow<Boolean> = userPreferencesRepository.hapticsEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
+    val focusDailyGoal: StateFlow<Int> = userPreferencesRepository.focusDailyGoal
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 60)
+
     val taskViewMode: StateFlow<String> = userPreferencesRepository.taskViewMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Active")
 
@@ -257,6 +260,10 @@ class AttendanceViewModel @Inject constructor(
 
     fun setHapticsEnabled(enabled: Boolean) {
         viewModelScope.launch { userPreferencesRepository.setHapticsEnabled(enabled) }
+    }
+
+    fun setFocusDailyGoal(minutes: Int) {
+        viewModelScope.launch { userPreferencesRepository.setFocusDailyGoal(minutes) }
     }
 
     fun setReducedMotion(enabled: Boolean) {
@@ -455,7 +462,7 @@ class AttendanceViewModel @Inject constructor(
 
     /** Unified four-pillar ecosystem health: attendance, rituals, tasks and today's focus. */
     val ecosystemHealth: StateFlow<EcosystemHealth> =
-        combine(subjectTotals, rituals, tasks, focusSessions) { totals, ritualList, taskList, sessions ->
+        combine(subjectTotals, rituals, tasks, focusSessions, focusDailyGoal) { totals, ritualList, taskList, sessions, goalMinutes ->
             val attendance = if (totals.isNotEmpty()) {
                 val agg = totals.values.fold(com.rollcall.app.data.SubjectTotals()) { acc, t ->
                     acc.attended += t.attended; acc.conducted += t.conducted; acc
@@ -472,7 +479,7 @@ class AttendanceViewModel @Inject constructor(
             val focusMinToday = sessions.filter {
                 java.time.Instant.ofEpochMilli(it.timestamp).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == today
             }.sumOf { it.durationMillis } / 60000.0
-            val focusPct = (focusMinToday / 60.0 * 100).coerceIn(0.0, 100.0)
+            val focusPct = (focusMinToday / goalMinutes.coerceAtLeast(1) * 100).coerceIn(0.0, 100.0)
             EcosystemHealth(
                 attendance = attendance.toInt(),
                 rituals = ritualsPct.toInt(),

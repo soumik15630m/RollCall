@@ -37,6 +37,7 @@ class UserPreferencesRepository(private val context: Context) {
         val LAST_EXPORTED_AT = androidx.datastore.preferences.core.longPreferencesKey("last_exported_at")
         val SECTION_BACKGROUNDS = androidx.datastore.preferences.core.stringPreferencesKey("section_backgrounds")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val FOCUS_DAILY_GOAL = intPreferencesKey("focus_daily_goal")
         val SANCTUARY_NAME = androidx.datastore.preferences.core.stringPreferencesKey("sanctuary_name")
         val FOCUS_AMBIENCE = androidx.datastore.preferences.core.stringPreferencesKey("focus_ambience")
         val FOCUS_DURATION_MINUTES = intPreferencesKey("focus_duration_minutes")
@@ -116,6 +117,7 @@ class UserPreferencesRepository(private val context: Context) {
     val lastExportedAt: Flow<Long> = prefs.map { it[PreferencesKeys.LAST_EXPORTED_AT] ?: 0L }
 
     val hapticsEnabled: Flow<Boolean> = prefs.map { it[PreferencesKeys.HAPTICS_ENABLED] ?: true }
+    val focusDailyGoal: Flow<Int> = prefs.map { it[PreferencesKeys.FOCUS_DAILY_GOAL] ?: 60 }
 
     val sectionBackgrounds: Flow<Map<String, String>> = prefs.map { preferences ->
         runCatching {
@@ -292,6 +294,12 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.HAPTICS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setFocusDailyGoal(minutes: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.FOCUS_DAILY_GOAL] = minutes.coerceIn(15, 480)
         }
     }
 

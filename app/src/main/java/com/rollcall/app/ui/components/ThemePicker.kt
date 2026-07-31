@@ -73,6 +73,7 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
     val lastExportedAt by viewModel.lastExportedAt.collectAsState()
     val backgrounds by viewModel.sectionBackgrounds.collectAsState()
     val hapticsEnabled by viewModel.hapticsEnabled.collectAsState()
+    val focusDailyGoal by viewModel.focusDailyGoal.collectAsState()
 
     Column {
         Text("APPEARANCE", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
@@ -162,6 +163,15 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(0.9f to "Small", 1.0f to "Default", 1.15f to "Large", 1.3f to "XL").forEach { (value, label) ->
                 ChoiceChip(label = label, selected = kotlin.math.abs(fontScale - value) < 0.001f) { viewModel.setFontScale(value) }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("DAILY FOCUS GOAL", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(30, 60, 90, 120).forEach { mins ->
+                ChoiceChip(label = "${mins}m", selected = focusDailyGoal == mins) { viewModel.setFocusDailyGoal(mins) }
             }
         }
 
