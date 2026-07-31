@@ -51,6 +51,17 @@ import com.rollcall.app.ui.theme.LocalReducedMotion
 import com.rollcall.app.ui.theme.*
 import com.rollcall.app.ui.util.SanctuaryHaptics
 
+/** Smoothly animates an integer toward [value] for count-up displays (percentages, scores). */
+@Composable
+fun rememberCountUp(value: Int): Int {
+    val animated by animateIntAsState(
+        targetValue = value,
+        animationSpec = tween(700, easing = CalmMotion.EaseSoft),
+        label = "count_up"
+    )
+    return animated
+}
+
 @Composable
 fun Modifier.inkStrike(isCompleted: Boolean, color: Color): Modifier {
     val reducedMotion = LocalReducedMotion.current

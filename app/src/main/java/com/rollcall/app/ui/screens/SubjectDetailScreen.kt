@@ -35,6 +35,7 @@ import com.rollcall.app.R
 import com.rollcall.app.data.*
 import com.rollcall.app.model.subjectName
 import com.rollcall.app.ui.components.BentoCard
+import com.rollcall.app.ui.components.rememberCountUp
 import com.rollcall.app.ui.theme.*
 import com.rollcall.app.ui.util.SanctuaryHaptics
 import com.rollcall.app.viewmodel.AttendanceViewModel
@@ -113,7 +114,7 @@ fun SubjectDetailScreen(
             modifier = Modifier.padding(top = 12.dp)
         ) {
             Text(
-                text = "${pct.toInt()}%",
+                text = "${rememberCountUp(pct.toInt())}%",
                 fontFamily = MonoFont,
                 fontSize = 42.sp,
                 fontWeight = FontWeight.Bold,

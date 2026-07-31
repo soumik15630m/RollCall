@@ -24,6 +24,7 @@ import com.rollcall.app.data.todayKey
 import com.rollcall.app.ui.sessionHeroParallax
 import com.rollcall.app.ui.components.BentoCard
 import com.rollcall.app.ui.components.SanctuaryHeader
+import com.rollcall.app.ui.components.rememberCountUp
 import com.rollcall.app.ui.theme.*
 import com.rollcall.app.viewmodel.AttendanceViewModel
 import java.time.Instant
@@ -120,7 +121,7 @@ fun SanctuaryScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
-                                "${ecosystemHealth.overall}",
+                                "${rememberCountUp(ecosystemHealth.overall)}",
                                 fontFamily = DisplayFont, fontSize = 44.sp, fontWeight = FontWeight.Bold,
                                 color = colors.ink
                             )
