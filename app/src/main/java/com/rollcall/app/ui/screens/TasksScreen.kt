@@ -938,8 +938,18 @@ fun TaskEditorDialog(
                     }
                 }
                 Text("Recurrence")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("none" to "None", "daily" to "Daily", "weekly" to "Weekly").forEach { (value, label) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        "none" to "None",
+                        "daily" to "Daily",
+                        "weekdays" to "Weekdays",
+                        "weekly" to "Weekly",
+                        "biweekly" to "Biweekly",
+                        "monthly" to "Monthly"
+                    ).forEach { (value, label) ->
                         FilterPill(label = label, active = recurrenceInterval == value, onClick = { recurrenceInterval = value })
                     }
                 }

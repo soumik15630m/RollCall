@@ -95,7 +95,16 @@ class TaskRepository(private val dao: AttendanceDao) {
         val currentDue = runCatching { LocalDate.parse(task.dueDate) }.getOrNull() ?: return
         val nextDue = when (task.recurrenceInterval) {
             "daily" -> currentDue.plusDays(1)
+            "weekdays" -> {
+                var d = currentDue.plusDays(1)
+                while (d.dayOfWeek == java.time.DayOfWeek.SATURDAY || d.dayOfWeek == java.time.DayOfWeek.SUNDAY) {
+                    d = d.plusDays(1)
+                }
+                d
+            }
             "weekly" -> currentDue.plusWeeks(1)
+            "biweekly" -> currentDue.plusWeeks(2)
+            "monthly" -> currentDue.plusMonths(1)
             else -> return
         }
         val successor = task.copy(
