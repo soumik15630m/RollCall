@@ -77,7 +77,9 @@ fun LogsScreen(viewModel: AttendanceViewModel, embedded: Boolean = false) {
         viewModel.deleteMark(entry.date, entry.periodId)
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    // fillMaxSize() would become infinite height when embedded in Sanctuary's scroll, which
+    // blows up the graphics-layer allocation — so wrap content height when embedded.
+    Column(modifier = if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             Text(
                 text = "Attendance Logs",
