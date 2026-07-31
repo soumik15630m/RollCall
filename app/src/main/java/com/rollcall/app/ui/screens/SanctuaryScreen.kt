@@ -30,6 +30,8 @@ import com.rollcall.app.viewmodel.AttendanceViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -46,6 +48,16 @@ fun SanctuaryScreen(
     val sectionOrder by viewModel.sanctuarySectionOrder.collectAsStateWithLifecycle()
     val ecosystemEvents by viewModel.ecosystemEvents.collectAsStateWithLifecycle()
     val ecosystemHealth by viewModel.ecosystemHealth.collectAsStateWithLifecycle()
+    val focusSessions by viewModel.focusSessions.collectAsStateWithLifecycle()
+    val focusWeek = remember(focusSessions) {
+        val today = LocalDate.now()
+        (6 downTo 0).map { offset ->
+            val day = today.minusDays(offset.toLong())
+            (focusSessions.filter {
+                Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).toLocalDate() == day
+            }.sumOf { it.durationMillis } / 60000L).toInt()
+        }
+    }
     var openSubjectId by remember { mutableStateOf<String?>(null) }
     val heroModifier = with(sharedTransitionScope) {
         Modifier.sharedElement(
@@ -132,6 +144,15 @@ fun SanctuaryScreen(
                         HealthPillar("Rituals", ecosystemHealth.rituals, Terracotta)
                         HealthPillar("Tasks", ecosystemHealth.tasks, Slate)
                         HealthPillar("Focus today", ecosystemHealth.focus, Sand)
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+                    BentoCard {
+                        Text("FOCUS THIS WEEK", fontSize = 11.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text("${focusWeek.sum()} min over 7 days", fontSize = 12.sp, color = colors.inkFaint)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        WeeklyBars(focusWeek)
                     }
 
                     val today = todayKey()
@@ -303,6 +324,38 @@ private fun HealthPillar(label: String, value: Int, color: Color) {
                     .clip(RoundedCornerShape(3.dp))
                     .background(color)
             )
+        }
+    }
+}
+
+@Composable
+private fun WeeklyBars(minutes: List<Int>) {
+    val max = (minutes.maxOrNull() ?: 0).coerceAtLeast(1)
+    val today = LocalDate.now()
+    val labels = (6 downTo 0).map {
+        today.minusDays(it.toLong()).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US).take(1)
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().height(92.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        minutes.forEachIndexed { i, m ->
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Bottom
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height((6f + (m.toFloat() / max) * 58f).dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(if (m > 0) Sage else colors.surfaceMuted)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(labels[i], fontSize = 9.sp, color = colors.inkFaint)
+            }
         }
     }
 }
