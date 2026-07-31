@@ -11,6 +11,7 @@ import com.rollcall.app.data.dayKeyFromDateKey
 import com.rollcall.app.data.todayKey
 import com.rollcall.app.model.AppState
 import com.rollcall.app.model.Ritual
+import com.rollcall.app.model.Task
 import com.rollcall.app.model.generateSlots
 import com.rollcall.app.model.subjectName
 import java.time.LocalDate
@@ -89,6 +90,34 @@ class SanctuaryNotificationService(private val context: Context) {
                     )
                 }
             }
+        }
+    }
+
+    /** Schedules a reminder at each incomplete task's due date+time (9am if no time set). */
+    fun scheduleTaskReminders(tasks: List<Task>) {
+        val now = LocalDateTime.now()
+        val zone = ZoneId.systemDefault()
+        tasks.forEach { task ->
+            if (task.isCompleted || task.isArchived || task.dueDate.isBlank()) return@forEach
+            val date = runCatching { LocalDate.parse(task.dueDate) }.getOrNull() ?: return@forEach
+            val time = if (task.dueTime.isBlank()) LocalTime.of(9, 0)
+                else runCatching { LocalTime.parse(task.dueTime) }.getOrNull() ?: LocalTime.of(9, 0)
+            val dueDateTime = LocalDateTime.of(date, time)
+            if (!dueDateTime.isAfter(now)) return@forEach
+
+            val intent = Intent(context, NotificationReceiver::class.java).apply {
+                action = ACTION_TRIGGER_TASK_REMINDER
+                putExtra(EXTRA_TASK_ID, task.id)
+                putExtra(EXTRA_TASK_TITLE, task.title)
+                putExtra(EXTRA_NOTIFICATION_ID, taskNotificationId(task.id))
+            }
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                taskNotificationId(task.id),
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            scheduleWake(dueDateTime.atZone(zone).toInstant().toEpochMilli(), pendingIntent)
         }
     }
 
@@ -195,6 +224,10 @@ class SanctuaryNotificationService(private val context: Context) {
         const val ACTION_MARK_PRESENT = "com.rollcall.app.MARK_PRESENT"
         const val ACTION_TRIGGER_RITUAL_REMINDER = "com.rollcall.app.TRIGGER_RITUAL_REMINDER"
         const val ACTION_MARK_RITUAL_DONE = "com.rollcall.app.MARK_RITUAL_DONE"
+        const val ACTION_TRIGGER_TASK_REMINDER = "com.rollcall.app.TRIGGER_TASK_REMINDER"
+        const val ACTION_COMPLETE_TASK = "com.rollcall.app.COMPLETE_TASK"
+        const val EXTRA_TASK_ID = "task_id"
+        const val EXTRA_TASK_TITLE = "task_title"
         const val EXTRA_PERIOD_ID = "period_id"
         const val EXTRA_SUBJECT_NAME = "subject_name"
         const val EXTRA_SUBJECT_ID = "subject_id"
@@ -206,5 +239,6 @@ class SanctuaryNotificationService(private val context: Context) {
         const val EXTRA_NOTIFICATION_ID = "notification_id"
 
         private fun ritualNotificationId(ritualId: String): Int = ritualId.hashCode()
+        fun taskNotificationId(taskId: String): Int = ("task_$taskId").hashCode()
     }
 }

@@ -8,6 +8,7 @@ import android.content.Intent
 import com.rollcall.app.data.local.RollCallDatabase
 import com.rollcall.app.data.repository.AttendanceRepository
 import com.rollcall.app.data.repository.RitualRepository
+import com.rollcall.app.data.repository.TaskRepository
 import com.rollcall.app.data.todayKey
 import com.rollcall.app.data.preferences.UserPreferencesRepository
 import kotlinx.coroutines.CoroutineScope
@@ -114,6 +115,44 @@ class NotificationReceiver : BroadcastReceiver() {
 
                 CoroutineScope(Dispatchers.IO).launch {
                     repository.markRitualDone(ritualId, todayKey())
+                    val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+                    notificationManager.cancel(notificationId)
+                }
+            }
+
+            SanctuaryNotificationService.ACTION_TRIGGER_TASK_REMINDER -> {
+                val taskId = intent.getStringExtra(SanctuaryNotificationService.EXTRA_TASK_ID) ?: return
+                val title = intent.getStringExtra(SanctuaryNotificationService.EXTRA_TASK_TITLE) ?: "Task"
+                val notificationId = intent.getIntExtra(
+                    SanctuaryNotificationService.EXTRA_NOTIFICATION_ID,
+                    SanctuaryNotificationService.taskNotificationId(taskId)
+                )
+                service.showHubAlert(
+                    title = "Task due",
+                    message = title,
+                    actions = listOf(
+                        SanctuaryNotificationService.NotificationAction(
+                            label = "Mark done",
+                            action = SanctuaryNotificationService.ACTION_COMPLETE_TASK,
+                            extras = mapOf(
+                                SanctuaryNotificationService.EXTRA_TASK_ID to taskId,
+                                SanctuaryNotificationService.EXTRA_NOTIFICATION_ID to notificationId.toString()
+                            )
+                        )
+                    ),
+                    notificationId = notificationId
+                )
+            }
+
+            SanctuaryNotificationService.ACTION_COMPLETE_TASK -> {
+                val taskId = intent.getStringExtra(SanctuaryNotificationService.EXTRA_TASK_ID) ?: return
+                val notificationId = intent.getStringExtra(SanctuaryNotificationService.EXTRA_NOTIFICATION_ID)
+                    ?.toIntOrNull()
+                    ?: SanctuaryNotificationService.taskNotificationId(taskId)
+                val dao = RollCallDatabase.getDatabase(context).attendanceDao()
+                val repository = TaskRepository(dao)
+                CoroutineScope(Dispatchers.IO).launch {
+                    repository.toggleTaskCompletion(taskId, true)
                     val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
                     notificationManager.cancel(notificationId)
                 }

@@ -24,6 +24,10 @@ class DailyAlarmWorker(
         val leadMinutes = com.rollcall.app.data.preferences.UserPreferencesRepository(applicationContext)
             .reminderLeadMinutes.first()
         notificationService.scheduleClassAlarms(state, leadMinutes)
+        notificationService.scheduleHabitReminders(state)
+
+        val tasks = com.rollcall.app.data.repository.TaskRepository(db.attendanceDao()).allTasks.first()
+        notificationService.scheduleTaskReminders(tasks)
 
         return Result.success()
     }

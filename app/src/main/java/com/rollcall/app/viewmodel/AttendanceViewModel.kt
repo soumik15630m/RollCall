@@ -384,6 +384,7 @@ class AttendanceViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     val tasks: StateFlow<List<Task>> = taskRepository.allTasks
+        .onEach { notificationService.scheduleTaskReminders(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val rituals: StateFlow<List<Ritual>> = ritualRepository.allRituals
