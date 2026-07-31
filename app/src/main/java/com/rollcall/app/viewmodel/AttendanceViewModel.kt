@@ -374,6 +374,7 @@ class AttendanceViewModel @Inject constructor(
         .onEach {
             notificationService.scheduleClassAlarms(it, reminderLeadMinutes.value)
             notificationService.scheduleHabitReminders(it)
+            notificationService.scheduleDailyReminders()
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppState())
 

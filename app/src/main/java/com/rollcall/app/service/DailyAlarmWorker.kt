@@ -28,6 +28,7 @@ class DailyAlarmWorker(
 
         val tasks = com.rollcall.app.data.repository.TaskRepository(db.attendanceDao()).allTasks.first()
         notificationService.scheduleTaskReminders(tasks)
+        notificationService.scheduleDailyReminders()
 
         return Result.success()
     }

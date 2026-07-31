@@ -121,6 +121,24 @@ class SanctuaryNotificationService(private val context: Context) {
         }
     }
 
+    /** Arms the morning digest (7am) and evening streak-at-risk check (8pm) for the next occurrence. */
+    fun scheduleDailyReminders() {
+        scheduleDailyAt(ACTION_DAILY_DIGEST, LocalTime.of(7, 0), DIGEST_NOTIFICATION_ID)
+        scheduleDailyAt(ACTION_STREAK_CHECK, LocalTime.of(20, 0), STREAK_NOTIFICATION_ID)
+    }
+
+    private fun scheduleDailyAt(action: String, time: LocalTime, requestCode: Int) {
+        val now = LocalDateTime.now()
+        var dt = LocalDateTime.of(LocalDate.now(), time)
+        if (!dt.isAfter(now)) dt = dt.plusDays(1)
+        val intent = Intent(context, NotificationReceiver::class.java).apply { this.action = action }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context, requestCode, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        scheduleWake(dt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), pendingIntent)
+    }
+
     fun scheduleHabitReminders(state: AppState) {
         val now = LocalDateTime.now()
         val zone = ZoneId.systemDefault()
@@ -226,6 +244,10 @@ class SanctuaryNotificationService(private val context: Context) {
         const val ACTION_MARK_RITUAL_DONE = "com.rollcall.app.MARK_RITUAL_DONE"
         const val ACTION_TRIGGER_TASK_REMINDER = "com.rollcall.app.TRIGGER_TASK_REMINDER"
         const val ACTION_COMPLETE_TASK = "com.rollcall.app.COMPLETE_TASK"
+        const val ACTION_DAILY_DIGEST = "com.rollcall.app.DAILY_DIGEST"
+        const val ACTION_STREAK_CHECK = "com.rollcall.app.STREAK_CHECK"
+        const val DIGEST_NOTIFICATION_ID = 900001
+        const val STREAK_NOTIFICATION_ID = 900002
         const val EXTRA_TASK_ID = "task_id"
         const val EXTRA_TASK_TITLE = "task_title"
         const val EXTRA_PERIOD_ID = "period_id"

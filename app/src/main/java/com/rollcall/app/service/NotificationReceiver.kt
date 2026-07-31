@@ -33,7 +33,9 @@ class NotificationReceiver : BroadcastReceiver() {
 
         // Suppress reminder pop-ups (but never user-tap MARK actions) during quiet hours.
         val isReminder = intent.action == SanctuaryNotificationService.ACTION_TRIGGER_REMINDER ||
-            intent.action == SanctuaryNotificationService.ACTION_TRIGGER_RITUAL_REMINDER
+            intent.action == SanctuaryNotificationService.ACTION_TRIGGER_RITUAL_REMINDER ||
+            intent.action == SanctuaryNotificationService.ACTION_DAILY_DIGEST ||
+            intent.action == SanctuaryNotificationService.ACTION_STREAK_CHECK
         if (isReminder && isInQuietHours(context)) return
 
         when (intent.action) {
@@ -155,6 +157,47 @@ class NotificationReceiver : BroadcastReceiver() {
                     repository.toggleTaskCompletion(taskId, true)
                     val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
                     notificationManager.cancel(notificationId)
+                }
+            }
+
+            SanctuaryNotificationService.ACTION_DAILY_DIGEST -> {
+                CoroutineScope(Dispatchers.IO).launch {
+                    val dao = RollCallDatabase.getDatabase(context).attendanceDao()
+                    val appState = AttendanceRepository(dao).appState.first()
+                    val tasks = TaskRepository(dao).allTasks.first()
+                    val rituals = RitualRepository(dao).allRituals.first()
+                    val today = todayKey()
+                    val dayKey = com.rollcall.app.data.dayKeyFromDateKey(today)
+                    val classes = appState.routine[dayKey]?.count { it.subjectId.isNotEmpty() } ?: 0
+                    val tasksDue = tasks.count { !it.isCompleted && !it.isArchived && it.dueDate == today }
+                    val ritualsLeft = rituals.count { !it.isDone }
+                    val parts = buildList {
+                        if (classes > 0) add("$classes ${if (classes == 1) "class" else "classes"}")
+                        add("$tasksDue ${if (tasksDue == 1) "task due" else "tasks due"}")
+                        add("$ritualsLeft ${if (ritualsLeft == 1) "ritual left" else "rituals left"}")
+                    }
+                    service.showHubAlert(
+                        title = "Today at a glance",
+                        message = parts.joinToString(" · "),
+                        notificationId = SanctuaryNotificationService.DIGEST_NOTIFICATION_ID
+                    )
+                    service.scheduleDailyReminders()
+                }
+            }
+
+            SanctuaryNotificationService.ACTION_STREAK_CHECK -> {
+                CoroutineScope(Dispatchers.IO).launch {
+                    val dao = RollCallDatabase.getDatabase(context).attendanceDao()
+                    val left = RitualRepository(dao).allRituals.first().count { !it.isDone }
+                    if (left > 0) {
+                        service.showHubAlert(
+                            title = "Keep your streak",
+                            message = "$left ${if (left == 1) "ritual is" else "rituals are"} still pending today.",
+                            notificationId = SanctuaryNotificationService.STREAK_NOTIFICATION_ID,
+                            channelId = SanctuaryNotificationService.RITUAL_CHANNEL_ID
+                        )
+                    }
+                    service.scheduleDailyReminders()
                 }
             }
         }

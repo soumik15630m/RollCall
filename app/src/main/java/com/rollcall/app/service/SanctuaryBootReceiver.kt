@@ -23,6 +23,7 @@ class SanctuaryBootReceiver : BroadcastReceiver() {
                     .reminderLeadMinutes.first()
                 notificationService.scheduleClassAlarms(state, leadMinutes)
                 notificationService.scheduleHabitReminders(state)
+                notificationService.scheduleDailyReminders()
             }
         }
     }
