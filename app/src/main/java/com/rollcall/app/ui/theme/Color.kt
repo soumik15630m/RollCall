@@ -56,14 +56,32 @@ val InkFaintDark = Color(0xFFECE7DC).copy(alpha = 0.55f)
  */
 @Immutable
 data class RollCallColors(
+    val background: Color,
+    val surface: Color,
+    val surfaceMuted: Color,
     val ink: Color,
     val inkDim: Color,
     val inkFaint: Color,
-    val surfaceMuted: Color
+    val accent: Color,     // primary brand (default Sage)
+    val secondary: Color,  // default Terracotta
+    val tertiary: Color,   // default Slate
+    val warn: Color,       // default Sand
+    val onAccent: Color,   // text/icon drawn on top of `accent`
+    val isDark: Boolean
 )
 
-val LightRollCallColors = RollCallColors(ink = Ink, inkDim = InkDim, inkFaint = InkFaint, surfaceMuted = Stone)
-val DarkRollCallColors = RollCallColors(ink = InkDark, inkDim = InkDimDark, inkFaint = InkFaintDark, surfaceMuted = CharcoalSoft)
+val LightRollCallColors = RollCallColors(
+    background = Oatmeal, surface = Stone, surfaceMuted = Stone,
+    ink = Ink, inkDim = InkDim, inkFaint = InkFaint,
+    accent = Sage, secondary = Terracotta, tertiary = Slate, warn = Sand,
+    onAccent = Oatmeal, isDark = false
+)
+val DarkRollCallColors = RollCallColors(
+    background = Charcoal, surface = CharcoalSoft, surfaceMuted = CharcoalSoft,
+    ink = InkDark, inkDim = InkDimDark, inkFaint = InkFaintDark,
+    accent = Sage, secondary = Terracotta, tertiary = Slate, warn = Sand,
+    onAccent = Charcoal, isDark = true
+)
 
 val LocalRollCallColors = staticCompositionLocalOf { LightRollCallColors }
 

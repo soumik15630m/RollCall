@@ -253,10 +253,7 @@ fun RollCallApp() {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .then(
-                                    if (isDark) Modifier.background(DarkBackdrop)
-                                    else Modifier.background(MaterialTheme.colorScheme.background)
-                                )
+                                .background(colors.background)
                                 // Intentionally NOT consuming the bottom inset: content flows full-height
                                 // beneath the translucent floating island (each screen adds its own bottom
                                 // spacer so the last items clear it).

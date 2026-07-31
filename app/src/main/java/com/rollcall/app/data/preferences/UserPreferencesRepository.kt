@@ -22,6 +22,8 @@ class UserPreferencesRepository(private val context: Context) {
     private object PreferencesKeys {
         val SHOULD_SHOW_ONBOARDING = booleanPreferencesKey("should_show_onboarding")
         val SELECTED_THEME = androidx.datastore.preferences.core.stringPreferencesKey("selected_theme")
+        val THEME_MODE = androidx.datastore.preferences.core.stringPreferencesKey("theme_mode")
+        val CUSTOM_THEME = androidx.datastore.preferences.core.stringPreferencesKey("custom_theme")
         val SANCTUARY_NAME = androidx.datastore.preferences.core.stringPreferencesKey("sanctuary_name")
         val FOCUS_AMBIENCE = androidx.datastore.preferences.core.stringPreferencesKey("focus_ambience")
         val FOCUS_DURATION_MINUTES = intPreferencesKey("focus_duration_minutes")
@@ -64,7 +66,17 @@ class UserPreferencesRepository(private val context: Context) {
 
     val selectedTheme: Flow<String> = prefs
         .map { preferences ->
-            preferences[PreferencesKeys.SELECTED_THEME] ?: "default"
+            preferences[PreferencesKeys.SELECTED_THEME] ?: "japandi"
+        }
+
+    val themeMode: Flow<String> = prefs
+        .map { preferences ->
+            preferences[PreferencesKeys.THEME_MODE] ?: "system"
+        }
+
+    val customTheme: Flow<String> = prefs
+        .map { preferences ->
+            preferences[PreferencesKeys.CUSTOM_THEME] ?: ""
         }
 
     val sanctuaryName: Flow<String> = prefs
@@ -169,6 +181,18 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setSelectedTheme(theme: String) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.SELECTED_THEME] = theme
+        }
+    }
+
+    suspend fun setThemeMode(mode: String) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.THEME_MODE] = mode
+        }
+    }
+
+    suspend fun setCustomTheme(json: String) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.CUSTOM_THEME] = json
         }
     }
 
