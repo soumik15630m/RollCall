@@ -154,8 +154,14 @@ fun TasksScreen(
     var selectedTask by remember { mutableStateOf<Task?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedSubjectFilter by remember(initialSubjectFilter) { mutableStateOf(initialSubjectFilter) }
-    val viewMode = taskViewModeFromName(taskViewModeName)
-    val sortMode = taskSortModeFromName(taskSortModeName)
+    // Local mirrors so the chips highlight instantly on tap, independent of the DataStore
+    // write→read round-trip (kept in sync if the pref changes elsewhere).
+    val persistedViewMode = taskViewModeFromName(taskViewModeName)
+    val persistedSortMode = taskSortModeFromName(taskSortModeName)
+    var viewMode by remember { mutableStateOf(persistedViewMode) }
+    var sortMode by remember { mutableStateOf(persistedSortMode) }
+    LaunchedEffect(persistedViewMode) { viewMode = persistedViewMode }
+    LaunchedEffect(persistedSortMode) { sortMode = persistedSortMode }
     val listSpacing = when (taskDensity) {
         "Airy" -> 16.dp
         "Compact" -> 8.dp
@@ -311,8 +317,9 @@ fun TasksScreen(
                             label = mode.label,
                             active = viewMode == mode,
                             onClick = {
-                                // Toggle: re-tapping the active view returns to the default (Active).
-                                val next = if (viewMode == mode) TaskViewMode.Active else mode
+                                // Toggle: re-tapping the active view clears it back to All (everything).
+                                val next = if (viewMode == mode) TaskViewMode.All else mode
+                                viewMode = next
                                 viewModel.setTaskViewMode(next.name)
                             }
                         )
@@ -339,6 +346,7 @@ fun TasksScreen(
                             onClick = {
                                 // Toggle: re-tapping the active sort returns to the default (Due date).
                                 val next = if (sortMode == mode) TaskSortMode.DueDate else mode
+                                sortMode = next
                                 viewModel.setTaskSortMode(next.name)
                             }
                         )
