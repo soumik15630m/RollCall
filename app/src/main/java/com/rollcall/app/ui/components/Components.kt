@@ -345,7 +345,7 @@ fun BentoCard(
     } else baseModifier
 
     Column(
-        modifier = finalModifier.padding(contentPadding)
+        modifier = finalModifier.padding(contentPadding * LocalDensityScale.current)
     ) {
         content()
     }

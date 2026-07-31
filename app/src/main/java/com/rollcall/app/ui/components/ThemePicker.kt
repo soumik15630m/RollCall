@@ -58,6 +58,9 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
     val quietEnd by viewModel.quietEndHour.collectAsState()
     val quietEnabled = quietStart >= 0 && quietEnd >= 0
     val cornerRadius by viewModel.cornerRadius.collectAsState()
+    val accentIntensity by viewModel.accentIntensity.collectAsState()
+    val densityScale by viewModel.densityScale.collectAsState()
+    val lastExportedAt by viewModel.lastExportedAt.collectAsState()
 
     Column {
         Text("APPEARANCE", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
@@ -117,6 +120,24 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
         }
 
         Spacer(Modifier.height(18.dp))
+        Text("ACCENT INTENSITY", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0.7f to "Subtle", 1.0f to "Default", 1.2f to "Vivid").forEach { (value, label) ->
+                ChoiceChip(label = label, selected = kotlin.math.abs(accentIntensity - value) < 0.001f) { viewModel.setAccentIntensity(value) }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("DENSITY", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0.8f to "Compact", 1.0f to "Default", 1.2f to "Comfortable").forEach { (value, label) ->
+                ChoiceChip(label = label, selected = kotlin.math.abs(densityScale - value) < 0.001f) { viewModel.setDensityScale(value) }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
         Text("TEXT SIZE", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -160,6 +181,21 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
                 HourField("To", quietEnd) { viewModel.setQuietHours(quietStart, it) }
             }
         }
+
+        Spacer(Modifier.height(18.dp))
+        Text("BACKUP", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        val days = if (lastExportedAt <= 0L) -1 else ((System.currentTimeMillis() - lastExportedAt) / 86_400_000L).toInt()
+        Text(
+            text = when {
+                days < 0 -> "No backup yet — export one from Your Data below to be safe."
+                days == 0 -> "Last backup: today."
+                else -> "Last backup: $days day${if (days == 1) "" else "s"} ago." +
+                    if (days > 14) " Consider exporting a fresh one." else ""
+            },
+            fontSize = 11.5.sp,
+            color = if (days < 0 || days > 14) colors.warn else colors.inkFaint
+        )
     }
 }
 

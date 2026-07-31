@@ -71,6 +71,7 @@ fun SettingsSheetContent(
                 context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
                     ?: error("Unable to open backup destination.")
             }.onSuccess {
+                viewModel.markBackupExported()
                 android.widget.Toast.makeText(context, "Backup saved.", android.widget.Toast.LENGTH_SHORT).show()
             }.onFailure {
                 android.widget.Toast.makeText(context, "Backup export failed.", android.widget.Toast.LENGTH_SHORT).show()

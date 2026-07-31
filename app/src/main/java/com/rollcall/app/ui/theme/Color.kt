@@ -93,6 +93,9 @@ val LocalRollCallColors = staticCompositionLocalOf { LightRollCallColors }
 /** User-adjustable corner radius for the app's cards (BentoCard). */
 val LocalCornerRadius = staticCompositionLocalOf { 24.dp }
 
+/** User-adjustable content-density multiplier for card padding (Compact..Comfortable). */
+val LocalDensityScale = staticCompositionLocalOf { 1.0f }
+
 /** Convenience accessor: `colors.ink`, `colors.inkFaint`, … inside any composable. */
 val colors: RollCallColors
     @Composable @ReadOnlyComposable

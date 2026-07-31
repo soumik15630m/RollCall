@@ -29,10 +29,13 @@ fun RollCallTheme(content: @Composable () -> Unit) {
     val customJson by prefs.customTheme.collectAsState(initial = "")
     val fontScale by prefs.fontScale.collectAsState(initial = 1.0f)
     val cornerRadius by prefs.cornerRadius.collectAsState(initial = 24)
+    val accentIntensity by prefs.accentIntensity.collectAsState(initial = 1.0f)
+    val densityScale by prefs.densityScale.collectAsState(initial = 1.0f)
     val systemDark = isSystemInDarkTheme()
 
-    val rc = remember(selectedTheme, themeMode, customJson, systemDark) {
-        resolveThemeColors(selectedTheme, themeMode, customJson, systemDark)
+    val rc = remember(selectedTheme, themeMode, customJson, systemDark, accentIntensity) {
+        val base = resolveThemeColors(selectedTheme, themeMode, customJson, systemDark)
+        if (accentIntensity == 1.0f) base else base.copy(accent = adjustSaturation(base.accent, accentIntensity))
     }
 
     // Apply the user's font-scale multiplier on top of the system setting, app-wide.
@@ -44,6 +47,7 @@ fun RollCallTheme(content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalRollCallColors provides rc,
         LocalCornerRadius provides cornerRadius.dp,
+        LocalDensityScale provides densityScale,
         LocalDensity provides scaledDensity
     ) {
         MaterialTheme(

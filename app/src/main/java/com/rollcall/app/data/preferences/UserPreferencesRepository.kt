@@ -30,6 +30,9 @@ class UserPreferencesRepository(private val context: Context) {
         val QUIET_START_HOUR = intPreferencesKey("quiet_start_hour")
         val QUIET_END_HOUR = intPreferencesKey("quiet_end_hour")
         val CORNER_RADIUS = intPreferencesKey("corner_radius")
+        val ACCENT_INTENSITY = androidx.datastore.preferences.core.floatPreferencesKey("accent_intensity")
+        val DENSITY_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("density_scale")
+        val LAST_EXPORTED_AT = androidx.datastore.preferences.core.longPreferencesKey("last_exported_at")
         val SANCTUARY_NAME = androidx.datastore.preferences.core.stringPreferencesKey("sanctuary_name")
         val FOCUS_AMBIENCE = androidx.datastore.preferences.core.stringPreferencesKey("focus_ambience")
         val FOCUS_DURATION_MINUTES = intPreferencesKey("focus_duration_minutes")
@@ -104,6 +107,9 @@ class UserPreferencesRepository(private val context: Context) {
     val quietStartHour: Flow<Int> = prefs.map { it[PreferencesKeys.QUIET_START_HOUR] ?: -1 }
     val quietEndHour: Flow<Int> = prefs.map { it[PreferencesKeys.QUIET_END_HOUR] ?: -1 }
     val cornerRadius: Flow<Int> = prefs.map { it[PreferencesKeys.CORNER_RADIUS] ?: 24 }
+    val accentIntensity: Flow<Float> = prefs.map { it[PreferencesKeys.ACCENT_INTENSITY] ?: 1.0f }
+    val densityScale: Flow<Float> = prefs.map { it[PreferencesKeys.DENSITY_SCALE] ?: 1.0f }
+    val lastExportedAt: Flow<Long> = prefs.map { it[PreferencesKeys.LAST_EXPORTED_AT] ?: 0L }
 
     val sanctuaryName: Flow<String> = prefs
         .map { preferences ->
@@ -250,6 +256,24 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setCornerRadius(dp: Int) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.CORNER_RADIUS] = dp.coerceIn(0, 40)
+        }
+    }
+
+    suspend fun setAccentIntensity(value: Float) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.ACCENT_INTENSITY] = value.coerceIn(0.4f, 1.4f)
+        }
+    }
+
+    suspend fun setDensityScale(value: Float) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.DENSITY_SCALE] = value.coerceIn(0.7f, 1.3f)
+        }
+    }
+
+    suspend fun setLastExportedAt(timestamp: Long) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.LAST_EXPORTED_AT] = timestamp
         }
     }
 

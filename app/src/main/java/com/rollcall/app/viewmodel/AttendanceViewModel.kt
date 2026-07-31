@@ -91,6 +91,15 @@ class AttendanceViewModel @Inject constructor(
     val cornerRadius: StateFlow<Int> = userPreferencesRepository.cornerRadius
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 24)
 
+    val accentIntensity: StateFlow<Float> = userPreferencesRepository.accentIntensity
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1.0f)
+
+    val densityScale: StateFlow<Float> = userPreferencesRepository.densityScale
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1.0f)
+
+    val lastExportedAt: StateFlow<Long> = userPreferencesRepository.lastExportedAt
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
+
     val taskViewMode: StateFlow<String> = userPreferencesRepository.taskViewMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Active")
 
@@ -213,6 +222,18 @@ class AttendanceViewModel @Inject constructor(
 
     fun setCornerRadius(dp: Int) {
         viewModelScope.launch { userPreferencesRepository.setCornerRadius(dp) }
+    }
+
+    fun setAccentIntensity(value: Float) {
+        viewModelScope.launch { userPreferencesRepository.setAccentIntensity(value) }
+    }
+
+    fun setDensityScale(value: Float) {
+        viewModelScope.launch { userPreferencesRepository.setDensityScale(value) }
+    }
+
+    fun markBackupExported() {
+        viewModelScope.launch { userPreferencesRepository.setLastExportedAt(System.currentTimeMillis()) }
     }
 
     fun setReducedMotion(enabled: Boolean) {

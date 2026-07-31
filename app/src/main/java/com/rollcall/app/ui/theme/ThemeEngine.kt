@@ -5,8 +5,18 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+
+/** Scales the saturation of a colour (accent intensity). factor 1.0 = unchanged. */
+fun adjustSaturation(color: Color, factor: Float): Color {
+    if (factor == 1.0f) return color
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(color.toArgb(), hsv)
+    hsv[1] = (hsv[1] * factor).coerceIn(0f, 1f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
 
 const val THEME_MODE_SYSTEM = "system"
 const val THEME_MODE_LIGHT = "light"
