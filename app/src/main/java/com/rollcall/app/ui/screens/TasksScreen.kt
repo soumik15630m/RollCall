@@ -1256,6 +1256,34 @@ private fun TaskDetailSheet(
                 color = colors.inkDim
             )
 
+            if (task.labels.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    task.labels.forEach { label ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Sage.copy(alpha = 0.14f))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text("#$label", fontSize = 12.sp, color = Sage, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+
+            if (task.notes.isNotBlank()) {
+                Text(
+                    text = task.notes,
+                    fontSize = 13.sp,
+                    color = colors.ink,
+                    fontFamily = BodyFont,
+                    lineHeight = 19.sp
+                )
+            }
+
             if (task.subtasks.isNotEmpty()) {
                 val completed = task.subtasks.count { it.isCompleted }
                 LinearProgressIndicator(
