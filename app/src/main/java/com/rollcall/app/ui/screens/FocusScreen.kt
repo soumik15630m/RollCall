@@ -783,7 +783,9 @@ private fun FocusHistorySection(
             color = colors.inkDim,
             fontFamily = MonoFont
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(14.dp))
+        FocusHeatmap(focusSessions)
+        Spacer(modifier = Modifier.height(14.dp))
         LazyColumn(
             modifier = Modifier.heightIn(max = 220.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -826,6 +828,71 @@ private fun FocusHistorySection(
                     }
                 }
             }
+        }
+    }
+}
+
+/** 12-week contribution-graph of daily focus minutes: 7 rows (Mon–Sun) × 12 week columns. */
+@Composable
+private fun FocusHeatmap(sessions: List<com.rollcall.app.model.FocusSession>) {
+    val weeks = 12
+    val today = java.time.LocalDate.now()
+    // Anchor the grid on the Monday of the current week so columns line up by week.
+    val currentMonday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+    val startMonday = currentMonday.minusWeeks((weeks - 1).toLong())
+
+    val minutesByDate: Map<java.time.LocalDate, Int> = remember(sessions) {
+        sessions.groupBy {
+            Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
+        }.mapValues { (_, list) -> (list.sumOf { it.durationMillis } / 60000L).toInt() }
+    }
+
+    Column {
+        Text(
+            text = "LAST 12 WEEKS",
+            fontSize = 9.sp,
+            letterSpacing = 1.sp,
+            color = colors.inkFaint,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 6.dp)
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            repeat(weeks) { week ->
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    repeat(7) { day ->
+                        val date = startMonday.plusDays((week * 7 + day).toLong())
+                        val minutes = if (date.isAfter(today)) -1 else (minutesByDate[date] ?: 0)
+                        val cellColor = when {
+                            minutes < 0 -> Color.Transparent
+                            minutes == 0 -> colors.surfaceMuted
+                            minutes < 25 -> Sage.copy(alpha = 0.3f)
+                            minutes < 60 -> Sage.copy(alpha = 0.55f)
+                            minutes < 120 -> Sage.copy(alpha = 0.8f)
+                            else -> Sage
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(11.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(cellColor)
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Less", fontSize = 9.sp, color = colors.inkFaint)
+            listOf(
+                colors.surfaceMuted,
+                Sage.copy(alpha = 0.3f),
+                Sage.copy(alpha = 0.55f),
+                Sage.copy(alpha = 0.8f),
+                Sage
+            ).forEach { c ->
+                Box(modifier = Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(c))
+            }
+            Text("More", fontSize = 9.sp, color = colors.inkFaint)
         }
     }
 }
