@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -122,6 +123,8 @@ fun RitualsScreen(
                         selectedRitualId = selectedRitualId,
                         density = ritualsDensity
                     )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HabitHeatmap(ritualMarks)
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 LazyVerticalGrid(
@@ -180,6 +183,52 @@ fun RitualsScreen(
                 showAddDialog = false
             }
         )
+    }
+}
+
+/** 12-week habit consistency heatmap: cells shaded by how many rituals were completed each day. */
+@Composable
+private fun HabitHeatmap(marks: List<com.rollcall.app.data.local.RitualMarkEntity>) {
+    val weeks = 12
+    val today = java.time.LocalDate.now()
+    val currentMonday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+    val startMonday = currentMonday.minusWeeks((weeks - 1).toLong())
+
+    val countByDate: Map<String, Int> = remember(marks) {
+        marks.groupingBy { it.date }.eachCount()
+    }
+    val maxCount = (countByDate.values.maxOrNull() ?: 0).coerceAtLeast(1)
+
+    Column {
+        Text(
+            text = "CONSISTENCY · 12 WEEKS",
+            fontSize = 9.sp,
+            letterSpacing = 1.sp,
+            color = colors.inkFaint,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            repeat(weeks) { week ->
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    repeat(7) { day ->
+                        val date = startMonday.plusDays((week * 7 + day).toLong())
+                        val count = if (date.isAfter(today)) -1 else (countByDate[date.toString()] ?: 0)
+                        val cellColor = when {
+                            count < 0 -> Color.Transparent
+                            count == 0 -> colors.surfaceMuted
+                            else -> Sage.copy(alpha = (0.35f + 0.65f * (count.toFloat() / maxCount)).coerceIn(0.35f, 1f))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(11.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(cellColor)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
