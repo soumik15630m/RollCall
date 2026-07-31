@@ -124,6 +124,8 @@ fun RollCallApp() {
     }
 
     val reducedMotion by viewModel.reducedMotion.collectAsStateWithLifecycle()
+    val hapticsEnabled by viewModel.hapticsEnabled.collectAsStateWithLifecycle()
+    LaunchedEffect(hapticsEnabled) { SanctuaryHaptics.enabled = hapticsEnabled }
     LaunchedEffect(preferencesLoaded, reducedMotion, shouldShowOnboarding) {
         if (preferencesLoaded && launchPhase == LaunchPhase.Splash) {
             kotlinx.coroutines.delay(if (reducedMotion) 600L else 1000L)
@@ -169,6 +171,7 @@ fun RollCallApp() {
         val routine by viewModel.routine.collectAsStateWithLifecycle()
         val attendance by viewModel.attendance.collectAsStateWithLifecycle()
         val holidays by viewModel.holidays.collectAsStateWithLifecycle()
+        val sectionBackgrounds by viewModel.sectionBackgrounds.collectAsStateWithLifecycle()
 
         // Re-evaluate the night-time glow roughly every minute so it can turn on/off with
         // the clock, not only when attendance/ritual state happens to change.
@@ -317,7 +320,8 @@ fun RollCallApp() {
                                                     mainSessionRoutes.getOrNull(nextIndex)
                                                 }
                                                 if (route != null && kotlin.math.abs(dragTotal) >= 120f && nextRoute != null && nextRoute != route) {
-                                                    SanctuaryHaptics.tick(haptic)
+                                                    // No haptic here — firing performHapticFeedback mid-swipe
+                                                    // stutters the transition on many devices.
                                                     navigateTo(navController, nextRoute)
                                                     committed = true
                                                 }
@@ -333,6 +337,17 @@ fun RollCallApp() {
                                     }
                                 }
                         ) {
+                            val sectionBgUri = sectionBackgrounds[sectionKey(currentRoute)]
+                            if (sectionBgUri != null) {
+                                coil.compose.AsyncImage(
+                                    model = sectionBgUri,
+                                    contentDescription = null,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                // Scrim keeps content legible over an arbitrary photo.
+                                Box(Modifier.fillMaxSize().background(colors.background.copy(alpha = 0.5f)))
+                            }
                             AppNavigation(
                                 navController = navController,
                                 viewModel = viewModel,
@@ -689,6 +704,26 @@ private val mainSessionRoutes = listOf(
     Screen.Rituals.route,
     Screen.Sanctuary.route
 )
+
+/** Short, stable per-section keys for custom backgrounds (shared with Settings). */
+val SECTION_KEYS: List<Pair<String, String>> = listOf(
+    "home" to "Home",
+    "today" to "Today",
+    "tasks" to "Tasks",
+    "focus" to "Focus",
+    "rituals" to "Rituals",
+    "sanctuary" to "Sanctuary"
+)
+
+fun sectionKey(route: String?): String? = when {
+    route == Screen.Home.route -> "home"
+    route == Screen.Today.route -> "today"
+    route?.startsWith("tasks") == true -> "tasks"
+    route == Screen.Focus.route -> "focus"
+    route == Screen.Rituals.route -> "rituals"
+    route == Screen.Sanctuary.route -> "sanctuary"
+    else -> null
+}
 
 private fun currentSessionRoute(route: String?): String? = when {
     route == Screen.Home.route -> Screen.Home.route

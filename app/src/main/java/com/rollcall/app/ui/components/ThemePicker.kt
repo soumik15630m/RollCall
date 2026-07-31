@@ -1,5 +1,9 @@
 package com.rollcall.app.ui.components
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,11 +26,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +52,7 @@ import com.rollcall.app.ui.theme.colors
 import com.rollcall.app.ui.theme.encodeCustomTheme
 import com.rollcall.app.ui.theme.parseCustomTheme
 import com.rollcall.app.ui.theme.presetColors
+import com.rollcall.app.ui.SECTION_KEYS
 import com.rollcall.app.viewmodel.AttendanceViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -63,6 +71,8 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
     val accentIntensity by viewModel.accentIntensity.collectAsState()
     val densityScale by viewModel.densityScale.collectAsState()
     val lastExportedAt by viewModel.lastExportedAt.collectAsState()
+    val backgrounds by viewModel.sectionBackgrounds.collectAsState()
+    val hapticsEnabled by viewModel.hapticsEnabled.collectAsState()
 
     Column {
         Text("APPEARANCE", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
@@ -156,6 +166,14 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
         }
 
         Spacer(Modifier.height(18.dp))
+        Text("HAPTIC FEEDBACK", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChip(label = "On", selected = hapticsEnabled) { viewModel.setHapticsEnabled(true) }
+            ChoiceChip(label = "Off", selected = !hapticsEnabled) { viewModel.setHapticsEnabled(false) }
+        }
+
+        Spacer(Modifier.height(18.dp))
         Text("CLASS REMINDER", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         Text("How long before each class to notify.", fontSize = 11.5.sp, color = colors.inkFaint)
@@ -188,6 +206,54 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 HourField("From", quietStart) { viewModel.setQuietHours(it, quietEnd) }
                 HourField("To", quietEnd) { viewModel.setQuietHours(quietStart, it) }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("SECTION BACKGROUNDS", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text("Set a photo behind each section.", fontSize = 11.5.sp, color = colors.inkFaint)
+        Spacer(Modifier.height(8.dp))
+        val context = LocalContext.current
+        var pickingSection by remember { mutableStateOf<String?>(null) }
+        val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            val section = pickingSection
+            if (uri != null && section != null) {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                viewModel.setSectionBackground(section, uri.toString())
+            }
+            pickingSection = null
+        }
+        SECTION_KEYS.forEach { (key, label) ->
+            val has = backgrounds.containsKey(key)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(label, fontSize = 13.5.sp, color = colors.inkDim)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (has) {
+                        Text(
+                            "Remove",
+                            fontSize = 12.sp,
+                            color = colors.warn,
+                            modifier = Modifier.clickable { viewModel.setSectionBackground(key, null) }.padding(end = 14.dp)
+                        )
+                    }
+                    Text(
+                        if (has) "Change" else "Set image",
+                        fontSize = 12.sp,
+                        color = colors.accent,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable {
+                            pickingSection = key
+                            imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                    )
+                }
             }
         }
 

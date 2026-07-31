@@ -7,7 +7,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 object SanctuaryHaptics {
     private var lastTicksAt = mutableMapOf<String, Long>()
 
+    /** App-wide haptics switch, driven from the user preference. */
+    @Volatile
+    var enabled: Boolean = true
+
     private fun fire(key: String, minimumGapMs: Long = 90L, block: () -> Unit) {
+        if (!enabled) return
         val now = SystemClock.elapsedRealtime()
         val last = lastTicksAt[key] ?: 0L
         if (now - last < minimumGapMs) return

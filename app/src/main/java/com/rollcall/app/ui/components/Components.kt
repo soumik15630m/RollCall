@@ -453,7 +453,7 @@ fun GhostButton(text: String, active: Boolean = false, onClick: () -> Unit) {
                 RoundedCornerShape(999.dp)
             )
             .clickable(interactionSource = interactionSource, indication = null) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                SanctuaryHaptics.tick(haptic)
                 onClick()
             }
             .padding(horizontal = 16.dp, vertical = 8.dp)

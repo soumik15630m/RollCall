@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.IOException
 
@@ -33,6 +35,8 @@ class UserPreferencesRepository(private val context: Context) {
         val ACCENT_INTENSITY = androidx.datastore.preferences.core.floatPreferencesKey("accent_intensity")
         val DENSITY_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("density_scale")
         val LAST_EXPORTED_AT = androidx.datastore.preferences.core.longPreferencesKey("last_exported_at")
+        val SECTION_BACKGROUNDS = androidx.datastore.preferences.core.stringPreferencesKey("section_backgrounds")
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val SANCTUARY_NAME = androidx.datastore.preferences.core.stringPreferencesKey("sanctuary_name")
         val FOCUS_AMBIENCE = androidx.datastore.preferences.core.stringPreferencesKey("focus_ambience")
         val FOCUS_DURATION_MINUTES = intPreferencesKey("focus_duration_minutes")
@@ -110,6 +114,14 @@ class UserPreferencesRepository(private val context: Context) {
     val accentIntensity: Flow<Float> = prefs.map { it[PreferencesKeys.ACCENT_INTENSITY] ?: 1.0f }
     val densityScale: Flow<Float> = prefs.map { it[PreferencesKeys.DENSITY_SCALE] ?: 1.0f }
     val lastExportedAt: Flow<Long> = prefs.map { it[PreferencesKeys.LAST_EXPORTED_AT] ?: 0L }
+
+    val hapticsEnabled: Flow<Boolean> = prefs.map { it[PreferencesKeys.HAPTICS_ENABLED] ?: true }
+
+    val sectionBackgrounds: Flow<Map<String, String>> = prefs.map { preferences ->
+        runCatching {
+            json.decodeFromString<Map<String, String>>(preferences[PreferencesKeys.SECTION_BACKGROUNDS] ?: "{}")
+        }.getOrDefault(emptyMap())
+    }
 
     val sanctuaryName: Flow<String> = prefs
         .map { preferences ->
@@ -274,6 +286,22 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setLastExportedAt(timestamp: Long) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.LAST_EXPORTED_AT] = timestamp
+        }
+    }
+
+    suspend fun setHapticsEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.HAPTICS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setSectionBackground(section: String, uri: String?) {
+        context.dataStore.edit { preferences ->
+            val current = runCatching {
+                json.decodeFromString<Map<String, String>>(preferences[PreferencesKeys.SECTION_BACKGROUNDS] ?: "{}")
+            }.getOrDefault(emptyMap()).toMutableMap()
+            if (uri.isNullOrBlank()) current.remove(section) else current[section] = uri
+            preferences[PreferencesKeys.SECTION_BACKGROUNDS] = json.encodeToString(current)
         }
     }
 

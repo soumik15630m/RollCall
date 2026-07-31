@@ -100,6 +100,12 @@ class AttendanceViewModel @Inject constructor(
     val lastExportedAt: StateFlow<Long> = userPreferencesRepository.lastExportedAt
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
 
+    val sectionBackgrounds: StateFlow<Map<String, String>> = userPreferencesRepository.sectionBackgrounds
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val hapticsEnabled: StateFlow<Boolean> = userPreferencesRepository.hapticsEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
     val taskViewMode: StateFlow<String> = userPreferencesRepository.taskViewMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Active")
 
@@ -234,6 +240,14 @@ class AttendanceViewModel @Inject constructor(
 
     fun markBackupExported() {
         viewModelScope.launch { userPreferencesRepository.setLastExportedAt(System.currentTimeMillis()) }
+    }
+
+    fun setSectionBackground(section: String, uri: String?) {
+        viewModelScope.launch { userPreferencesRepository.setSectionBackground(section, uri) }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch { userPreferencesRepository.setHapticsEnabled(enabled) }
     }
 
     fun setReducedMotion(enabled: Boolean) {
