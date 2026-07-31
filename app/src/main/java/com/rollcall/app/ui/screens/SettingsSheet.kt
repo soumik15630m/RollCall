@@ -194,6 +194,12 @@ fun SettingsSheetContent(
         Spacer(modifier = Modifier.height(12.dp))
 
         BentoCard {
+            com.rollcall.app.ui.components.ThemeSettingsSection(viewModel = viewModel)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        BentoCard {
             Text(
                 text = "CURRENT SESSION",
                 fontSize = 11.sp,

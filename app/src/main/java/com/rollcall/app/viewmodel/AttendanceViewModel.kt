@@ -64,6 +64,15 @@ class AttendanceViewModel @Inject constructor(
     val reducedMotion: StateFlow<Boolean> = userPreferencesRepository.reducedMotion
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    val selectedTheme: StateFlow<String> = userPreferencesRepository.selectedTheme
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "japandi")
+
+    val themeMode: StateFlow<String> = userPreferencesRepository.themeMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "system")
+
+    val customTheme: StateFlow<String> = userPreferencesRepository.customTheme
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
     val taskViewMode: StateFlow<String> = userPreferencesRepository.taskViewMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Active")
 
@@ -154,6 +163,18 @@ class AttendanceViewModel @Inject constructor(
                 _focusSessionDurationMillis.value = _focusTimeLeft.value
             }
         }
+    }
+
+    fun setSelectedTheme(theme: String) {
+        viewModelScope.launch { userPreferencesRepository.setSelectedTheme(theme) }
+    }
+
+    fun setThemeMode(mode: String) {
+        viewModelScope.launch { userPreferencesRepository.setThemeMode(mode) }
+    }
+
+    fun setCustomTheme(json: String) {
+        viewModelScope.launch { userPreferencesRepository.setCustomTheme(json) }
     }
 
     fun setReducedMotion(enabled: Boolean) {

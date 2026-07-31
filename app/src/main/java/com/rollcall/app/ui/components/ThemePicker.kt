@@ -1,0 +1,169 @@
+package com.rollcall.app.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.rollcall.app.ui.theme.CustomThemeSpec
+import com.rollcall.app.ui.theme.MonoFont
+import com.rollcall.app.ui.theme.THEME_CUSTOM
+import com.rollcall.app.ui.theme.THEME_MODE_DARK
+import com.rollcall.app.ui.theme.THEME_MODE_LIGHT
+import com.rollcall.app.ui.theme.THEME_MODE_SYSTEM
+import com.rollcall.app.ui.theme.THEME_PRESETS
+import com.rollcall.app.ui.theme.colors
+import com.rollcall.app.ui.theme.encodeCustomTheme
+import com.rollcall.app.ui.theme.parseCustomTheme
+import com.rollcall.app.ui.theme.presetColors
+import com.rollcall.app.viewmodel.AttendanceViewModel
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
+    val selectedTheme by viewModel.selectedTheme.collectAsState()
+    val themeMode by viewModel.themeMode.collectAsState()
+    val customJson by viewModel.customTheme.collectAsState()
+
+    Column {
+        Text("APPEARANCE", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                THEME_MODE_SYSTEM to "System",
+                THEME_MODE_LIGHT to "Light",
+                THEME_MODE_DARK to "Dark"
+            ).forEach { (key, label) ->
+                ChoiceChip(label = label, selected = themeMode == key) { viewModel.setThemeMode(key) }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("THEME", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            THEME_PRESETS.forEach { preset ->
+                ThemeChip(
+                    label = preset.label,
+                    dot = presetColors(preset.key, colors.isDark).accent,
+                    selected = selectedTheme == preset.key
+                ) { viewModel.setSelectedTheme(preset.key) }
+            }
+            ThemeChip(
+                label = "Custom",
+                dot = if (customJson.isBlank()) colors.accent else parseCustomTheme(customJson).toColors().accent,
+                selected = selectedTheme == THEME_CUSTOM
+            ) { viewModel.setSelectedTheme(THEME_CUSTOM) }
+        }
+
+        if (selectedTheme == THEME_CUSTOM) {
+            val spec = remember(customJson) { parseCustomTheme(customJson) }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "Enter any 6-digit hex. Status colours (present/absent) stay fixed for clarity.",
+                fontSize = 11.5.sp, color = colors.inkFaint
+            )
+            Spacer(Modifier.height(8.dp))
+            ColorPickerRow("Background", spec.background) { viewModel.setCustomTheme(encodeCustomTheme(spec.copy(background = it))) }
+            ColorPickerRow("Surface", spec.surface) { viewModel.setCustomTheme(encodeCustomTheme(spec.copy(surface = it))) }
+            ColorPickerRow("Text", spec.ink) { viewModel.setCustomTheme(encodeCustomTheme(spec.copy(ink = it))) }
+            ColorPickerRow("Accent", spec.accent) { viewModel.setCustomTheme(encodeCustomTheme(spec.copy(accent = it))) }
+        }
+    }
+}
+
+@Composable
+private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) colors.accent else colors.surfaceMuted)
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 9.dp)
+    ) {
+        Text(
+            label,
+            fontSize = 12.sp,
+            color = if (selected) colors.onAccent else colors.ink,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+        )
+    }
+}
+
+@Composable
+private fun ThemeChip(label: String, dot: Color, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(colors.surfaceMuted)
+            .border(1.5.dp, if (selected) colors.accent else Color.Transparent, RoundedCornerShape(999.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(14.dp).clip(CircleShape).background(dot))
+        Spacer(Modifier.width(8.dp))
+        Text(label, fontSize = 12.sp, color = colors.ink, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+    }
+}
+
+@Composable
+private fun ColorPickerRow(label: String, argb: Int, onColor: (Int) -> Unit) {
+    val hex = remember(argb) { (argb and 0xFFFFFF).toString(16).padStart(6, '0').uppercase() }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, fontSize = 13.5.sp, color = colors.inkDim)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))
+                    .background(Color(argb))
+                    .border(1.dp, colors.inkFaint, RoundedCornerShape(6.dp))
+            )
+            Spacer(Modifier.width(10.dp))
+            Text("#", fontFamily = MonoFont, fontSize = 14.sp, color = colors.inkFaint)
+            BasicTextField(
+                value = hex,
+                onValueChange = { new ->
+                    val cleaned = new.filter { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }.take(6)
+                    if (cleaned.length == 6) {
+                        cleaned.toIntOrNull(16)?.let { rgb -> onColor((0xFF000000.toInt()) or rgb) }
+                    }
+                },
+                singleLine = true,
+                textStyle = TextStyle(color = colors.ink, fontFamily = MonoFont, fontSize = 14.sp),
+                cursorBrush = SolidColor(colors.accent),
+                modifier = Modifier.width(84.dp)
+            )
+        }
+    }
+}
