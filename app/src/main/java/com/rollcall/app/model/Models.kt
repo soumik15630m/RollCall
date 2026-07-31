@@ -94,7 +94,8 @@ data class Task(
     val isArchived: Boolean = false,
     val estimatedMinutes: Int = 0,
     val recurrenceInterval: String = "none",
-    val subtasks: List<Subtask> = emptyList()
+    val subtasks: List<Subtask> = emptyList(),
+    val notes: String = ""
 )
 
 @Serializable

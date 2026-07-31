@@ -72,7 +72,8 @@ data class TaskEntity(
     val isArchived: Boolean = false,
     val estimatedMinutes: Int = 0,
     val recurrenceInterval: String = "none", // "none", "daily", "weekly"
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val notes: String = ""
 )
 
 @Entity(

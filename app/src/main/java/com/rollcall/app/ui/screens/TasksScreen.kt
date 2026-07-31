@@ -429,7 +429,8 @@ fun TasksScreen(
                     priority = draft.priority,
                     subjectId = draft.subjectId,
                     estimatedMinutes = draft.estimatedMinutes,
-                    recurrenceInterval = draft.recurrenceInterval
+                    recurrenceInterval = draft.recurrenceInterval,
+                    notes = draft.notes
                 )
                 showAddDialog = false
             }
@@ -447,7 +448,8 @@ fun TasksScreen(
                 dueTime = task.dueTime,
                 priority = task.priority,
                 estimatedMinutes = task.estimatedMinutes,
-                recurrenceInterval = task.recurrenceInterval
+                recurrenceInterval = task.recurrenceInterval,
+                notes = task.notes
             ),
             titleText = "Edit Task",
             confirmText = "Save",
@@ -460,7 +462,8 @@ fun TasksScreen(
                         dueTime = draft.dueTime,
                         priority = draft.priority,
                         estimatedMinutes = draft.estimatedMinutes,
-                        recurrenceInterval = draft.recurrenceInterval
+                        recurrenceInterval = draft.recurrenceInterval,
+                        notes = draft.notes
                     )
                 )
                 editingTask = null
@@ -856,7 +859,8 @@ data class TaskDraft(
     val dueTime: String,
     val priority: TaskPriority,
     val estimatedMinutes: Int,
-    val recurrenceInterval: String
+    val recurrenceInterval: String,
+    val notes: String = ""
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -891,6 +895,7 @@ fun TaskEditorDialog(
     var priority by remember(initialDraft) { mutableStateOf(seed.priority) }
     var estimatedMinutes by remember(initialDraft) { mutableStateOf(seed.estimatedMinutes.toString()) }
     var recurrenceInterval by remember(initialDraft) { mutableStateOf(seed.recurrenceInterval) }
+    var notes by remember(initialDraft) { mutableStateOf(seed.notes) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -902,6 +907,13 @@ fun TaskEditorDialog(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("Task Title") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Notes (optional)") },
+                    minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -989,7 +1001,8 @@ fun TaskEditorDialog(
                             dueTime = dueTime,
                             priority = priority,
                             estimatedMinutes = estimatedMinutes.toIntOrNull() ?: 0,
-                            recurrenceInterval = recurrenceInterval
+                            recurrenceInterval = recurrenceInterval,
+                            notes = notes.trim()
                         )
                     )
                 },

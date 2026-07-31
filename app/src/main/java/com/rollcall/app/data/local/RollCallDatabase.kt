@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -20,7 +22,7 @@ import androidx.room.RoomDatabase
         SubtaskEntity::class,
         RitualMarkEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 abstract class RollCallDatabase : RoomDatabase() {
@@ -29,6 +31,13 @@ abstract class RollCallDatabase : RoomDatabase() {
     companion object {
         @Volatile
         private var INSTANCE: RollCallDatabase? = null
+
+        // 7 -> 8: add a free-text notes column to tasks.
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
+            }
+        }
 
         fun getDatabase(context: Context): RollCallDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -40,6 +49,7 @@ abstract class RollCallDatabase : RoomDatabase() {
                     // Never destroy user data on upgrade: every future schema bump must ship a
                     // Migration (schemas are exported to app/schemas for this). Downgrades — which
                     // only happen when a user sideloads an older build — fall back to a rebuild.
+                    .addMigrations(MIGRATION_7_8)
                     .fallbackToDestructiveMigrationOnDowngrade()
                     .build()
                 INSTANCE = instance

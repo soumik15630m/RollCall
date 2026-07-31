@@ -26,9 +26,9 @@ class TaskRepository(private val dao: AttendanceDao) {
         else combine(flows) { it.toList() }
     }
 
-    suspend fun addTask(title: String, dueDate: String, dueTime: String, priority: TaskPriority, subjectId: String, estimatedMinutes: Int = 0, recurrenceInterval: String = "none") {
+    suspend fun addTask(title: String, dueDate: String, dueTime: String, priority: TaskPriority, subjectId: String, estimatedMinutes: Int = 0, recurrenceInterval: String = "none", notes: String = "") {
         val id = UUID.randomUUID().toString().take(8)
-        dao.insertTask(TaskEntity(id, title, dueDate, dueTime, priority.level, subjectId, estimatedMinutes = estimatedMinutes, recurrenceInterval = recurrenceInterval))
+        dao.insertTask(TaskEntity(id, title, dueDate, dueTime, priority.level, subjectId, estimatedMinutes = estimatedMinutes, recurrenceInterval = recurrenceInterval, notes = notes))
 
         // Schedule Proximity Nudge if high priority
         if (priority == TaskPriority.HIGH) {
@@ -129,7 +129,8 @@ fun TaskEntity.toDomain(subtasks: List<Subtask>) = Task(
     isArchived = isArchived,
     estimatedMinutes = estimatedMinutes,
     recurrenceInterval = recurrenceInterval,
-    subtasks = subtasks
+    subtasks = subtasks,
+    notes = notes
 )
 
 fun Task.toEntity() = TaskEntity(
@@ -142,7 +143,8 @@ fun Task.toEntity() = TaskEntity(
     isCompleted = isCompleted,
     isArchived = isArchived,
     estimatedMinutes = estimatedMinutes,
-    recurrenceInterval = recurrenceInterval
+    recurrenceInterval = recurrenceInterval,
+    notes = notes
 )
 
 fun SubtaskEntity.toDomain() = Subtask(
