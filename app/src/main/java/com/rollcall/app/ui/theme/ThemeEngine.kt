@@ -23,6 +23,7 @@ const val THEME_MODE_LIGHT = "light"
 const val THEME_MODE_DARK = "dark"
 
 const val THEME_CUSTOM = "custom"
+const val THEME_DYNAMIC = "dynamic" // Material You (wallpaper-derived, Android 12+)
 
 data class ThemePreset(val key: String, val label: String)
 
@@ -122,6 +123,29 @@ fun resolveThemeColors(
         else -> systemDark
     }
     return presetColors(selectedTheme, dark)
+}
+
+/** Derives the token palette from a (Material You / dynamic) ColorScheme. Status colours
+ *  stay semantic so present/absent never get lost in the wallpaper accent. */
+fun rollCallColorsFromScheme(scheme: ColorScheme, dark: Boolean): RollCallColors {
+    val inkC = scheme.onBackground
+    return RollCallColors(
+        background = scheme.background,
+        surface = scheme.surface,
+        surfaceMuted = scheme.surfaceVariant,
+        ink = inkC,
+        inkDim = inkC.copy(alpha = 0.72f),
+        inkFaint = inkC.copy(alpha = 0.55f),
+        accent = scheme.primary,
+        secondary = scheme.secondary,
+        tertiary = scheme.tertiary,
+        warn = Sand,
+        onAccent = scheme.onPrimary,
+        present = Sage,
+        absent = Terracotta,
+        void = Slate,
+        isDark = dark
+    )
 }
 
 /** Bridges the token palette into the Material3 ColorScheme used by m3 components. */

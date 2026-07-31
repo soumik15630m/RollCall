@@ -34,7 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rollcall.app.ui.theme.CustomThemeSpec
 import com.rollcall.app.ui.theme.MonoFont
+import android.os.Build
 import com.rollcall.app.ui.theme.THEME_CUSTOM
+import com.rollcall.app.ui.theme.THEME_DYNAMIC
 import com.rollcall.app.ui.theme.THEME_MODE_DARK
 import com.rollcall.app.ui.theme.THEME_MODE_LIGHT
 import com.rollcall.app.ui.theme.THEME_MODE_SYSTEM
@@ -85,6 +87,13 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
                     dot = presetColors(preset.key, colors.isDark).accent,
                     selected = selectedTheme == preset.key
                 ) { viewModel.setSelectedTheme(preset.key) }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ThemeChip(
+                    label = "Dynamic",
+                    dot = colors.accent,
+                    selected = selectedTheme == THEME_DYNAMIC
+                ) { viewModel.setSelectedTheme(THEME_DYNAMIC) }
             }
             ThemeChip(
                 label = "Custom",
