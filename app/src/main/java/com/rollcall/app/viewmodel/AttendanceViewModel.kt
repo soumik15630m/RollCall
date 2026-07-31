@@ -536,6 +536,58 @@ class AttendanceViewModel @Inject constructor(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), EcosystemHealth())
 
+    /** Plain-language cross-pillar insights surfaced on the ecosystem hub. */
+    val insights: StateFlow<List<String>> =
+        combine(subjects, subjectTotals, tasks, focusSessions) { subjectList, totals, taskList, sessions ->
+            val zone = java.time.ZoneId.systemDefault()
+            val out = mutableListOf<String>()
+
+            // Best focus weekday over history.
+            if (sessions.isNotEmpty()) {
+                val byDow = sessions.groupBy {
+                    java.time.Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate().dayOfWeek
+                }.mapValues { (_, s) -> s.sumOf { it.durationMillis } }
+                byDow.maxByOrNull { it.value }?.let { (dow, millis) ->
+                    if (millis > 0) {
+                        val name = dow.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
+                        out += "You focus most on ${name}s — ${millis / 60000} min banked there."
+                    }
+                }
+            }
+
+            // Strongest attended subject.
+            val best = totals.entries
+                .filter { it.value.conducted >= 3 }
+                .maxByOrNull { it.value.attended.toDouble() / it.value.conducted }
+            if (best != null) {
+                val name = subjectList.firstOrNull { it.id == best.key }?.name
+                val pct = (best.value.attended.toDouble() / best.value.conducted * 100).toInt()
+                if (name != null) out += "$name is your strongest subject at $pct% attendance."
+            }
+
+            // This week's throughput.
+            val weekAgo = java.time.LocalDate.now().minusDays(6)
+            val weekFocus = sessions.filter {
+                !java.time.Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate().isBefore(weekAgo)
+            }.sumOf { it.durationMillis } / 60000
+            val weekTasks = taskList.count {
+                it.completedAt > 0L &&
+                    !java.time.Instant.ofEpochMilli(it.completedAt).atZone(zone).toLocalDate().isBefore(weekAgo)
+            }
+            if (weekFocus > 0 || weekTasks > 0) {
+                out += "Past 7 days: ${weekFocus} min focused · $weekTasks task${if (weekTasks == 1) "" else "s"} done."
+            }
+
+            // Overdue nudge.
+            val today = com.rollcall.app.data.todayKey()
+            val overdue = taskList.count { !it.isArchived && !it.isCompleted && it.dueDate.isNotBlank() && it.dueDate < today }
+            if (overdue > 0) {
+                out += "$overdue task${if (overdue == 1) " is" else "s are"} overdue — a quick sweep clears the backlog."
+            }
+
+            out.take(4)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val currentStatus: StateFlow<NextClassStatus> = combine(state, attendance, settings) { appState, marks, currentSettings ->
         val today = com.rollcall.app.data.todayKey()
         val dayKey = com.rollcall.app.data.dayKeyFromDateKey(today)

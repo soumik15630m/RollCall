@@ -48,6 +48,7 @@ fun SanctuaryScreen(
     val sectionOrder by viewModel.sanctuarySectionOrder.collectAsStateWithLifecycle()
     val ecosystemEvents by viewModel.ecosystemEvents.collectAsStateWithLifecycle()
     val ecosystemHealth by viewModel.ecosystemHealth.collectAsStateWithLifecycle()
+    val insights by viewModel.insights.collectAsStateWithLifecycle()
     val focusSessions by viewModel.focusSessions.collectAsStateWithLifecycle()
     val focusWeek = remember(focusSessions) {
         val today = LocalDate.now()
@@ -153,6 +154,21 @@ fun SanctuaryScreen(
                         Text("${focusWeek.sum()} min over 7 days", fontSize = 12.sp, color = colors.inkFaint)
                         Spacer(modifier = Modifier.height(12.dp))
                         WeeklyBars(focusWeek)
+                    }
+
+                    if (insights.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(18.dp))
+                        BentoCard {
+                            Text("INSIGHTS", fontSize = 11.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.height(10.dp))
+                            insights.forEachIndexed { i, line ->
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Text("•", fontSize = 14.sp, color = Sage, modifier = Modifier.padding(end = 8.dp))
+                                    Text(line, fontSize = 13.sp, color = colors.ink, fontFamily = BodyFont, lineHeight = 19.sp)
+                                }
+                                if (i < insights.lastIndex) Spacer(modifier = Modifier.height(8.dp))
+                            }
+                        }
                     }
 
                     val today = todayKey()
