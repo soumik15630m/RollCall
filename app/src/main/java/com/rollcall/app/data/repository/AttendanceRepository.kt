@@ -230,16 +230,23 @@ class AttendanceRepository(private val dao: AttendanceDao) {
         )
     }
 
-    suspend fun importBackup(snapshot: BackupSnapshot) {
+    /**
+     * @param attendanceOnly when true, restores only subjects/routine/settings/holidays/marks and
+     * leaves tasks, rituals, focus, assets and journal untouched — for merging an old
+     * attendance-only backup into an existing ecosystem without wiping the rest.
+     */
+    suspend fun importBackup(snapshot: BackupSnapshot, attendanceOnly: Boolean = false) {
         dao.clearMarks()
         dao.clearHolidays()
-        dao.clearSubtasks()
-        dao.clearTasks()
-        dao.clearRitualMarks()
-        dao.clearRituals()
-        dao.clearFocusSessions()
-        dao.clearSanctuaryAssets()
-        dao.clearJournalEntries()
+        if (!attendanceOnly) {
+            dao.clearSubtasks()
+            dao.clearTasks()
+            dao.clearRitualMarks()
+            dao.clearRituals()
+            dao.clearFocusSessions()
+            dao.clearSanctuaryAssets()
+            dao.clearJournalEntries()
+        }
         dao.clearRoutine()
         dao.clearSubjects()
 
@@ -272,33 +279,35 @@ class AttendanceRepository(private val dao: AttendanceDao) {
                 MarkEntity(date = it.date, periodId = it.periodId, subjectId = it.subjectId, status = it.status)
             })
         }
-        if (snapshot.tasks.isNotEmpty()) {
-            dao.insertTasks(snapshot.tasks.map { it.toEntity() })
-            val subtasks = snapshot.tasks.flatMap { task ->
-                task.subtasks.map { SubtaskEntity(it.id, it.taskId, it.title, it.isCompleted) }
+        if (!attendanceOnly) {
+            if (snapshot.tasks.isNotEmpty()) {
+                dao.insertTasks(snapshot.tasks.map { it.toEntity() })
+                val subtasks = snapshot.tasks.flatMap { task ->
+                    task.subtasks.map { SubtaskEntity(it.id, it.taskId, it.title, it.isCompleted) }
+                }
+                if (subtasks.isNotEmpty()) {
+                    dao.insertSubtasks(subtasks)
+                }
             }
-            if (subtasks.isNotEmpty()) {
-                dao.insertSubtasks(subtasks)
+            if (snapshot.rituals.isNotEmpty()) {
+                dao.insertRituals(snapshot.rituals.map { it.toEntity() })
             }
-        }
-        if (snapshot.rituals.isNotEmpty()) {
-            dao.insertRituals(snapshot.rituals.map { it.toEntity() })
-        }
-        if (snapshot.ritualMarks.isNotEmpty()) {
-            dao.insertRitualMarks(snapshot.ritualMarks.map { RitualMarkEntity(ritualId = it.ritualId, date = it.date) })
-        }
-        if (snapshot.focusSessions.isNotEmpty()) {
-            dao.insertFocusSessions(snapshot.focusSessions.map {
-                FocusSessionEntity(it.id, it.subjectId, it.taskId, it.durationMillis, it.timestamp)
-            })
-        }
-        if (snapshot.sanctuaryAssets.isNotEmpty()) {
-            dao.insertSanctuaryAssets(snapshot.sanctuaryAssets.map {
-                SanctuaryAssetEntity(it.id, it.type, it.positionX, it.positionY)
-            })
-        }
-        if (snapshot.journalEntries.isNotEmpty()) {
-            dao.insertJournalEntries(snapshot.journalEntries.map { JournalEntryEntity(it.date, it.content) })
+            if (snapshot.ritualMarks.isNotEmpty()) {
+                dao.insertRitualMarks(snapshot.ritualMarks.map { RitualMarkEntity(ritualId = it.ritualId, date = it.date) })
+            }
+            if (snapshot.focusSessions.isNotEmpty()) {
+                dao.insertFocusSessions(snapshot.focusSessions.map {
+                    FocusSessionEntity(it.id, it.subjectId, it.taskId, it.durationMillis, it.timestamp)
+                })
+            }
+            if (snapshot.sanctuaryAssets.isNotEmpty()) {
+                dao.insertSanctuaryAssets(snapshot.sanctuaryAssets.map {
+                    SanctuaryAssetEntity(it.id, it.type, it.positionX, it.positionY)
+                })
+            }
+            if (snapshot.journalEntries.isNotEmpty()) {
+                dao.insertJournalEntries(snapshot.journalEntries.map { JournalEntryEntity(it.date, it.content) })
+            }
         }
     }
 

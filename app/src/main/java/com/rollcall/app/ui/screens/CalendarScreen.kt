@@ -103,6 +103,7 @@ fun CalendarScreen(
     val ritualMarks by viewModel.ritualMarks.collectAsStateWithLifecycle()
     val compactLegend by viewModel.calendarCompactLegend.collectAsStateWithLifecycle()
     val compactMonth by viewModel.calendarCompactMonth.collectAsStateWithLifecycle()
+    val weekStartMonday by viewModel.weekStartMonday.collectAsStateWithLifecycle()
 
     var viewDate by remember { mutableStateOf(LocalDate.now().withDayOfMonth(1)) }
     var selectedDate by remember { mutableStateOf<String?>(null) }
@@ -192,7 +193,7 @@ fun CalendarScreen(
                 modifier = heroModifier
             ) {
                 Row(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                    WK_LABELS.forEach { l ->
+                    (if (weekStartMonday) listOf("M", "T", "W", "T", "F", "S", "S") else WK_LABELS).forEach { l ->
                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             Text(
                                 text = l,
@@ -213,6 +214,7 @@ fun CalendarScreen(
                     month = viewDate.monthValue,
                     mode = mode,
                     compactMonth = compactMonth,
+                    weekStartMonday = weekStartMonday,
                     onTapDay = { dateKey -> selectedDate = dateKey }
                 )
             }
@@ -311,10 +313,16 @@ private fun MonthGrid(
     month: Int,
     mode: CalendarMode,
     compactMonth: Boolean,
+    weekStartMonday: Boolean,
     onTapDay: (String) -> Unit
 ) {
     val firstOfMonth = LocalDate.of(year, month, 1)
-    val startOffset = if (firstOfMonth.dayOfWeek.value == 7) 0 else firstOfMonth.dayOfWeek.value
+    // dayOfWeek.value: Mon=1..Sun=7. Sunday-first puts Sunday in column 0; Monday-first shifts by one.
+    val startOffset = if (weekStartMonday) {
+        firstOfMonth.dayOfWeek.value - 1
+    } else {
+        if (firstOfMonth.dayOfWeek.value == 7) 0 else firstOfMonth.dayOfWeek.value
+    }
     val daysInMonth = firstOfMonth.lengthOfMonth()
     val today = todayKey()
 

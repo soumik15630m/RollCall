@@ -79,6 +79,9 @@ class AttendanceViewModel @Inject constructor(
     val reminderLeadMinutes: StateFlow<Int> = userPreferencesRepository.reminderLeadMinutes
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 5)
 
+    val weekStartMonday: StateFlow<Boolean> = userPreferencesRepository.weekStartMonday
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
     val taskViewMode: StateFlow<String> = userPreferencesRepository.taskViewMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Active")
 
@@ -189,6 +192,10 @@ class AttendanceViewModel @Inject constructor(
 
     fun setReminderLeadMinutes(minutes: Int) {
         viewModelScope.launch { userPreferencesRepository.setReminderLeadMinutes(minutes) }
+    }
+
+    fun setWeekStartMonday(enabled: Boolean) {
+        viewModelScope.launch { userPreferencesRepository.setWeekStartMonday(enabled) }
     }
 
     fun setReducedMotion(enabled: Boolean) {
@@ -913,9 +920,9 @@ class AttendanceViewModel @Inject constructor(
         return backupJson.encodeToString(repository.exportBackup())
     }
 
-    suspend fun importBackupJson(raw: String) {
+    suspend fun importBackupJson(raw: String, attendanceOnly: Boolean = false) {
         // Accepts both the current backup schema and the legacy attendance-only export.
-        repository.importBackup(com.rollcall.app.data.parseBackup(raw, backupJson))
+        repository.importBackup(com.rollcall.app.data.parseBackup(raw, backupJson), attendanceOnly)
     }
 
     suspend fun importCalendarIcs(raw: String): Int {

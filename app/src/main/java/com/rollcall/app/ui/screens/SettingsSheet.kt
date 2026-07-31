@@ -84,28 +84,32 @@ fun SettingsSheetContent(
         pendingBackupUri = uri
     }
     pendingBackupUri?.let { uri ->
+        fun runImport(attendanceOnly: Boolean) {
+            pendingBackupUri = null
+            scope.launch {
+                runCatching {
+                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: error("Unable to read backup file.")
+                    viewModel.importBackupJson(raw, attendanceOnly)
+                }.onSuccess {
+                    android.widget.Toast.makeText(context, "Backup restored.", android.widget.Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    android.widget.Toast.makeText(context, "Backup restore failed.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
         AlertDialog(
             onDismissRequest = { pendingBackupUri = null },
             title = { Text("Restore backup?") },
-            text = { Text("This replaces all current subjects, attendance, tasks, and rituals with the contents of the selected file. This can't be undone.") },
+            text = { Text("Restore everything (replaces subjects, attendance, tasks, rituals and more), or attendance only (keeps your existing tasks and rituals). This can't be undone.") },
             confirmButton = {
-                TextButton(onClick = {
-                    pendingBackupUri = null
-                    scope.launch {
-                        runCatching {
-                            val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                                ?: error("Unable to read backup file.")
-                            viewModel.importBackupJson(raw)
-                        }.onSuccess {
-                            android.widget.Toast.makeText(context, "Backup restored.", android.widget.Toast.LENGTH_SHORT).show()
-                        }.onFailure {
-                            android.widget.Toast.makeText(context, "Backup restore failed.", android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }) { Text("Restore") }
+                TextButton(onClick = { runImport(attendanceOnly = false) }) { Text("Everything") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingBackupUri = null }) { Text("Cancel") }
+                Row {
+                    TextButton(onClick = { runImport(attendanceOnly = true) }) { Text("Attendance only") }
+                    TextButton(onClick = { pendingBackupUri = null }) { Text("Cancel") }
+                }
             }
         )
     }

@@ -53,6 +53,7 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
     val customJson by viewModel.customTheme.collectAsState()
     val fontScale by viewModel.fontScale.collectAsState()
     val reminderLead by viewModel.reminderLeadMinutes.collectAsState()
+    val weekStartMonday by viewModel.weekStartMonday.collectAsState()
 
     Column {
         Text("APPEARANCE", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
@@ -117,6 +118,14 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
             listOf(0 to "Off", 5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min").forEach { (value, label) ->
                 ChoiceChip(label = label, selected = reminderLead == value) { viewModel.setReminderLeadMinutes(value) }
             }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("WEEK STARTS ON", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChip(label = "Sunday", selected = !weekStartMonday) { viewModel.setWeekStartMonday(false) }
+            ChoiceChip(label = "Monday", selected = weekStartMonday) { viewModel.setWeekStartMonday(true) }
         }
     }
 }

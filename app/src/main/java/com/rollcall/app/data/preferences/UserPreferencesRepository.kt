@@ -26,6 +26,7 @@ class UserPreferencesRepository(private val context: Context) {
         val CUSTOM_THEME = androidx.datastore.preferences.core.stringPreferencesKey("custom_theme")
         val FONT_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("font_scale")
         val REMINDER_LEAD_MINUTES = intPreferencesKey("reminder_lead_minutes")
+        val WEEK_START_MONDAY = booleanPreferencesKey("week_start_monday")
         val SANCTUARY_NAME = androidx.datastore.preferences.core.stringPreferencesKey("sanctuary_name")
         val FOCUS_AMBIENCE = androidx.datastore.preferences.core.stringPreferencesKey("focus_ambience")
         val FOCUS_DURATION_MINUTES = intPreferencesKey("focus_duration_minutes")
@@ -89,6 +90,11 @@ class UserPreferencesRepository(private val context: Context) {
     val reminderLeadMinutes: Flow<Int> = prefs
         .map { preferences ->
             preferences[PreferencesKeys.REMINDER_LEAD_MINUTES] ?: 5
+        }
+
+    val weekStartMonday: Flow<Boolean> = prefs
+        .map { preferences ->
+            preferences[PreferencesKeys.WEEK_START_MONDAY] ?: false
         }
 
     val sanctuaryName: Flow<String> = prefs
@@ -217,6 +223,12 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setReminderLeadMinutes(minutes: Int) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.REMINDER_LEAD_MINUTES] = minutes.coerceIn(0, 120)
+        }
+    }
+
+    suspend fun setWeekStartMonday(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.WEEK_START_MONDAY] = enabled
         }
     }
 

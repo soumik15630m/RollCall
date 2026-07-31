@@ -244,7 +244,8 @@ fun SubjectDetailScreen(
                 state = state,
                 subjectId = subjectId,
                 year = viewDate.year,
-                month = viewDate.monthValue
+                month = viewDate.monthValue,
+                weekStartMonday = viewModel.weekStartMonday.collectAsState().value
             )
         }
 
@@ -455,10 +456,14 @@ private fun BreakdownItem(label: String, value: Int, color: androidx.compose.ui.
 }
 
 @Composable
-private fun SubjectMiniGrid(state: com.rollcall.app.model.AppState, subjectId: String, year: Int, month: Int) {
+private fun SubjectMiniGrid(state: com.rollcall.app.model.AppState, subjectId: String, year: Int, month: Int, weekStartMonday: Boolean) {
     val isDark = isSystemInDarkTheme()
     val firstOfMonth = LocalDate.of(year, month, 1)
-    val startOffset = if (firstOfMonth.dayOfWeek.value == 7) 0 else firstOfMonth.dayOfWeek.value
+    val startOffset = if (weekStartMonday) {
+        firstOfMonth.dayOfWeek.value - 1
+    } else {
+        if (firstOfMonth.dayOfWeek.value == 7) 0 else firstOfMonth.dayOfWeek.value
+    }
     val daysInMonth = firstOfMonth.lengthOfMonth()
 
     val cells = mutableListOf<Int?>()
