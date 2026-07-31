@@ -9,13 +9,31 @@ import com.rollcall.app.data.local.RollCallDatabase
 import com.rollcall.app.data.repository.AttendanceRepository
 import com.rollcall.app.data.repository.RitualRepository
 import com.rollcall.app.data.todayKey
+import com.rollcall.app.data.preferences.UserPreferencesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+
+private fun isInQuietHours(context: Context): Boolean {
+    val prefs = UserPreferencesRepository(context)
+    val start = runBlocking { prefs.quietStartHour.first() }
+    val end = runBlocking { prefs.quietEndHour.first() }
+    if (start < 0 || end < 0 || start == end) return false
+    val hour = java.time.LocalTime.now().hour
+    // Handles windows that cross midnight (e.g. 22 -> 7).
+    return if (start < end) hour in start until end else (hour >= start || hour < end)
+}
 
 class NotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val service = SanctuaryNotificationService(context)
+
+        // Suppress reminder pop-ups (but never user-tap MARK actions) during quiet hours.
+        val isReminder = intent.action == SanctuaryNotificationService.ACTION_TRIGGER_REMINDER ||
+            intent.action == SanctuaryNotificationService.ACTION_TRIGGER_RITUAL_REMINDER
+        if (isReminder && isInQuietHours(context)) return
 
         when (intent.action) {
             SanctuaryNotificationService.ACTION_TRIGGER_REMINDER -> {

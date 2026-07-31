@@ -54,6 +54,9 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
     val fontScale by viewModel.fontScale.collectAsState()
     val reminderLead by viewModel.reminderLeadMinutes.collectAsState()
     val weekStartMonday by viewModel.weekStartMonday.collectAsState()
+    val quietStart by viewModel.quietStartHour.collectAsState()
+    val quietEnd by viewModel.quietEndHour.collectAsState()
+    val quietEnabled = quietStart >= 0 && quietEnd >= 0
 
     Column {
         Text("APPEARANCE", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
@@ -127,6 +130,49 @@ fun ThemeSettingsSection(viewModel: AttendanceViewModel) {
             ChoiceChip(label = "Sunday", selected = !weekStartMonday) { viewModel.setWeekStartMonday(false) }
             ChoiceChip(label = "Monday", selected = weekStartMonday) { viewModel.setWeekStartMonday(true) }
         }
+
+        Spacer(Modifier.height(18.dp))
+        Text("QUIET HOURS", fontSize = 10.5.sp, letterSpacing = 1.5.sp, color = colors.accent, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text("Silence class & ritual reminders during this window.", fontSize = 11.5.sp, color = colors.inkFaint)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChip(label = "Off", selected = !quietEnabled) { viewModel.setQuietHours(-1, -1) }
+            ChoiceChip(label = "On", selected = quietEnabled) { if (!quietEnabled) viewModel.setQuietHours(22, 7) }
+        }
+        if (quietEnabled) {
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                HourField("From", quietStart) { viewModel.setQuietHours(it, quietEnd) }
+                HourField("To", quietEnd) { viewModel.setQuietHours(quietStart, it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HourField(label: String, hour: Int, onChange: (Int) -> Unit) {
+    Column {
+        Text(label, fontSize = 11.sp, color = colors.inkFaint)
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StepButton("−") { onChange((hour + 23) % 24) }
+            Text(
+                "%02d:00".format(hour),
+                fontFamily = MonoFont, fontSize = 15.sp, color = colors.ink, fontWeight = FontWeight.Bold
+            )
+            StepButton("+") { onChange((hour + 1) % 24) }
+        }
+    }
+}
+
+@Composable
+private fun StepButton(symbol: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(30.dp).clip(CircleShape).background(colors.surfaceMuted).clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(symbol, fontSize = 16.sp, color = colors.inkDim)
     }
 }
 

@@ -82,6 +82,12 @@ class AttendanceViewModel @Inject constructor(
     val weekStartMonday: StateFlow<Boolean> = userPreferencesRepository.weekStartMonday
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    val quietStartHour: StateFlow<Int> = userPreferencesRepository.quietStartHour
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), -1)
+
+    val quietEndHour: StateFlow<Int> = userPreferencesRepository.quietEndHour
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), -1)
+
     val taskViewMode: StateFlow<String> = userPreferencesRepository.taskViewMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Active")
 
@@ -196,6 +202,10 @@ class AttendanceViewModel @Inject constructor(
 
     fun setWeekStartMonday(enabled: Boolean) {
         viewModelScope.launch { userPreferencesRepository.setWeekStartMonday(enabled) }
+    }
+
+    fun setQuietHours(startHour: Int, endHour: Int) {
+        viewModelScope.launch { userPreferencesRepository.setQuietHours(startHour, endHour) }
     }
 
     fun setReducedMotion(enabled: Boolean) {
