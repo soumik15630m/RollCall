@@ -78,6 +78,8 @@ fun FocusScreen(
     val pomodoroWorkMinutes by viewModel.pomodoroWorkMinutes.collectAsStateWithLifecycle()
     val pomodoroBreakMinutes by viewModel.pomodoroBreakMinutes.collectAsStateWithLifecycle()
     val pomodoroLongBreakMinutes by viewModel.pomodoroLongBreakMinutes.collectAsStateWithLifecycle()
+    val strictMode by viewModel.focusStrictMode.collectAsStateWithLifecycle()
+    var showStrictStopDialog by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
 
     val isBreak = focusPhase != com.rollcall.app.viewmodel.FocusPhase.WORK
@@ -237,6 +239,29 @@ fun FocusScreen(
                     onCycles = { viewModel.setPomodoroCycles(it) }
                 )
 
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.surfaceMuted)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("STRICT MODE", fontSize = 10.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
+                        Text("Quitting early forfeits the block", fontSize = 11.sp, color = colors.inkFaint)
+                    }
+                    Switch(
+                        checked = strictMode,
+                        onCheckedChange = {
+                            SanctuaryHaptics.tick(haptic)
+                            viewModel.setFocusStrictMode(it)
+                        }
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(12.dp))
                 FocusPresetStrip(
                     presets = focusPresets,
@@ -393,7 +418,8 @@ fun FocusScreen(
                         }
                         Button(onClick = {
                             SanctuaryHaptics.cost(haptic)
-                            viewModel.stopFocusTimer()
+                            if (strictMode && !isBreak) showStrictStopDialog = true
+                            else viewModel.stopFocusTimer()
                         }) { Text("Stop") }
                     }
                     isPaused -> {
@@ -430,6 +456,24 @@ fun FocusScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
             FocusHistorySection(viewModel = viewModel, focusSessions = focusSessions)
+        }
+
+        if (showStrictStopDialog) {
+            AlertDialog(
+                onDismissRequest = { showStrictStopDialog = false },
+                title = { Text("Leave strict session?") },
+                text = { Text("Strict mode is on. Ending now forfeits this block — the time won't be banked.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        SanctuaryHaptics.cost(haptic)
+                        viewModel.abortFocusStrict()
+                        showStrictStopDialog = false
+                    }) { Text("Forfeit & stop") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showStrictStopDialog = false }) { Text("Keep going") }
+                }
+            )
         }
     }
 }

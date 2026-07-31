@@ -61,6 +61,7 @@ class UserPreferencesRepository(private val context: Context) {
         val POMODORO_BREAK_MINUTES = intPreferencesKey("pomodoro_break_minutes")
         val POMODORO_LONG_BREAK_MINUTES = intPreferencesKey("pomodoro_long_break_minutes")
         val POMODORO_CYCLES = intPreferencesKey("pomodoro_cycles")
+        val FOCUS_STRICT_MODE = booleanPreferencesKey("focus_strict_mode")
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -228,6 +229,7 @@ class UserPreferencesRepository(private val context: Context) {
     val pomodoroBreakMinutes: Flow<Int> = prefs.map { it[PreferencesKeys.POMODORO_BREAK_MINUTES] ?: 5 }
     val pomodoroLongBreakMinutes: Flow<Int> = prefs.map { it[PreferencesKeys.POMODORO_LONG_BREAK_MINUTES] ?: 15 }
     val pomodoroCycles: Flow<Int> = prefs.map { it[PreferencesKeys.POMODORO_CYCLES] ?: 4 }
+    val focusStrictMode: Flow<Boolean> = prefs.map { it[PreferencesKeys.FOCUS_STRICT_MODE] ?: false }
 
     suspend fun setOnboardingShown() {
         context.dataStore.edit { preferences ->
@@ -444,6 +446,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setPomodoroCycles(cycles: Int) {
         context.dataStore.edit { it[PreferencesKeys.POMODORO_CYCLES] = cycles.coerceIn(2, 8) }
+    }
+
+    suspend fun setFocusStrictMode(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.FOCUS_STRICT_MODE] = enabled }
     }
 
     suspend fun saveFocusPresets(presets: List<com.rollcall.app.model.FocusPreset>) {

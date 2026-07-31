@@ -175,6 +175,9 @@ class AttendanceViewModel @Inject constructor(
     val pomodoroCycles: StateFlow<Int> = userPreferencesRepository.pomodoroCycles
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 4)
 
+    val focusStrictMode: StateFlow<Boolean> = userPreferencesRepository.focusStrictMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
     private val _ecosystemEvents = MutableStateFlow<List<EcosystemEvent>>(emptyList())
     val ecosystemEvents: StateFlow<List<EcosystemEvent>> = _ecosystemEvents.asStateFlow()
 
@@ -395,6 +398,15 @@ class AttendanceViewModel @Inject constructor(
 
     fun setPomodoroCycles(cycles: Int) {
         viewModelScope.launch { userPreferencesRepository.setPomodoroCycles(cycles) }
+    }
+
+    fun setFocusStrictMode(enabled: Boolean) {
+        viewModelScope.launch { userPreferencesRepository.setFocusStrictMode(enabled) }
+    }
+
+    /** Strict-mode abort: end the session and forfeit the in-progress block (nothing banked). */
+    fun abortFocusStrict() {
+        finishFocusSession(savePartial = false, resetTimer = true)
     }
 
     fun saveFocusPreset(name: String, subjectId: String, taskId: String?, durationMinutes: Int) {
