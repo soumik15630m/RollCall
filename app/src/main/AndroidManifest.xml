@@ -9,6 +9,11 @@
     <!-- Legacy (API < 29) only: shared Downloads write for the .stk backup. On 29+ we use MediaStore. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
+    <!-- Location-based automatic attendance marking (opt-in). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Only needed for the background geofence auto-mark path; requested separately at runtime. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
     <application
         android:name=".RollCallApplication"
@@ -30,6 +35,8 @@
         </activity>
 
         <receiver android:name=".service.NotificationReceiver" android:exported="false" />
+
+        <receiver android:name=".service.GeofenceReceiver" android:exported="false" />
 
         <receiver android:name=".service.SanctuaryBootReceiver" android:exported="false">
             <intent-filter>

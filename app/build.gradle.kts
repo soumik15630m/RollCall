@@ -72,6 +72,7 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.media)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.play.services.location)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.adaptive)
     implementation(libs.androidx.adaptive.layout)

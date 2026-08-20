@@ -67,9 +67,21 @@ fun TodayScreen(
 
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val currentStatus by viewModel.currentStatus.collectAsStateWithLifecycle()
+    val autoMarkEnabled by viewModel.autoMarkEnabled.collectAsStateWithLifecycle()
 
     var currentDateKey by remember { mutableStateOf(todayKey()) }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    // Re-evaluate the "class now" check-in prompt roughly every half-minute.
+    var minuteTick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            minuteTick++
+        }
+    }
+    var checkingIn by remember { mutableStateOf(false) }
 
     val dayKey = remember(currentDateKey) { dayKeyFromDateKey(currentDateKey) }
     val allSlotsToday = routine[dayKey] ?: emptyList()
@@ -79,6 +91,9 @@ fun TodayScreen(
     val holiday = remember(holidays, currentDateKey) { holidays.contains(currentDateKey) }
     val marks = attendance[currentDateKey] ?: emptyMap()
     val isToday = currentDateKey == todayKey()
+    val checkInCandidate = if (autoMarkEnabled && isToday) {
+        remember(attendance, minuteTick) { viewModel.currentUnmarkedClass() }
+    } else null
     val isDark = isSystemInDarkTheme()
     val heroModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
         with(sharedTransitionScope) {
@@ -123,6 +138,47 @@ fun TodayScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                if (checkInCandidate != null) {
+                    item {
+                        BentoCard {
+                            Text("CLASS NOW", fontSize = 11.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "${subjects.find { it.id == checkInCandidate.subjectId }?.name ?: "Class"} · ${checkInCandidate.slotLabel}",
+                                fontSize = 15.sp,
+                                color = colors.ink,
+                                fontFamily = BodyFont
+                            )
+                            Text(
+                                text = "Check in and RollCall will confirm you're at a saved place, then mark you present.",
+                                fontSize = 12.sp,
+                                color = colors.inkFaint,
+                                fontFamily = BodyFont,
+                                lineHeight = 17.sp,
+                                modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
+                            )
+                            Button(
+                                onClick = {
+                                    if (checkingIn) return@Button
+                                    checkingIn = true
+                                    SanctuaryHaptics.tick(haptic)
+                                    viewModel.checkInWithLocation(checkInCandidate.periodId, checkInCandidate.subjectId) { ok ->
+                                        checkingIn = false
+                                        if (ok) SanctuaryHaptics.success(haptic)
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            if (ok) "Marked present." else "You don't seem to be at a saved place.",
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                enabled = !checkingIn,
+                                colors = ButtonDefaults.buttonColors(containerColor = Sage, contentColor = Oatmeal)
+                            ) { Text(if (checkingIn) "Checking…" else "Check in with location") }
+                        }
+                    }
+                }
+
                 item {
                     Text(
                         text = "ROUTINE",

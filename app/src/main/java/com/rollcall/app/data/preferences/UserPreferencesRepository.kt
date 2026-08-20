@@ -70,6 +70,9 @@ class UserPreferencesRepository(private val context: Context) {
         val LAST_AUTO_BACKUP_AT = longPreferencesKey("last_auto_backup_at")
         // Keystore-sealed backup passphrase (base64). Blank = backups are unencrypted.
         val BACKUP_PASSPHRASE_ENC = androidx.datastore.preferences.core.stringPreferencesKey("backup_passphrase_enc")
+        val ATTENDANCE_LOCATIONS = androidx.datastore.preferences.core.stringPreferencesKey("attendance_locations")
+        val AUTO_MARK_ENABLED = booleanPreferencesKey("auto_mark_enabled")
+        val AUTO_MARK_BACKGROUND = booleanPreferencesKey("auto_mark_background")
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -241,6 +244,15 @@ class UserPreferencesRepository(private val context: Context) {
     val backupFrequency: Flow<String> = prefs.map { it[PreferencesKeys.BACKUP_FREQUENCY] ?: "off" }
     val lastAutoBackupAt: Flow<Long> = prefs.map { it[PreferencesKeys.LAST_AUTO_BACKUP_AT] ?: 0L }
     val backupPassphraseEnc: Flow<String> = prefs.map { it[PreferencesKeys.BACKUP_PASSPHRASE_ENC] ?: "" }
+
+    val attendanceLocations: Flow<List<com.rollcall.app.model.AttendanceLocation>> = prefs.map { preferences ->
+        val raw = preferences[PreferencesKeys.ATTENDANCE_LOCATIONS] ?: "[]"
+        runCatching {
+            json.decodeFromString(ListSerializer(com.rollcall.app.model.AttendanceLocation.serializer()), raw)
+        }.getOrDefault(emptyList())
+    }
+    val autoMarkEnabled: Flow<Boolean> = prefs.map { it[PreferencesKeys.AUTO_MARK_ENABLED] ?: false }
+    val autoMarkBackground: Flow<Boolean> = prefs.map { it[PreferencesKeys.AUTO_MARK_BACKGROUND] ?: false }
 
     suspend fun setOnboardingShown() {
         context.dataStore.edit { preferences ->
@@ -473,6 +485,23 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setBackupPassphraseEnc(sealed: String) {
         context.dataStore.edit { it[PreferencesKeys.BACKUP_PASSPHRASE_ENC] = sealed }
+    }
+
+    suspend fun saveAttendanceLocations(locations: List<com.rollcall.app.model.AttendanceLocation>) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.ATTENDANCE_LOCATIONS] = json.encodeToString(
+                ListSerializer(com.rollcall.app.model.AttendanceLocation.serializer()),
+                locations
+            )
+        }
+    }
+
+    suspend fun setAutoMarkEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.AUTO_MARK_ENABLED] = enabled }
+    }
+
+    suspend fun setAutoMarkBackground(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.AUTO_MARK_BACKGROUND] = enabled }
     }
 
     /**

@@ -1214,6 +1214,99 @@ class AttendanceViewModel @Inject constructor(
         repository.importBackup(com.rollcall.app.data.parseBackup(raw, backupJson), attendanceOnly)
     }
 
+    // ---- Location-based automatic attendance ----
+
+    private val locationProvider = com.rollcall.app.data.geo.LocationProvider(appContext)
+    private val geofenceManager = com.rollcall.app.service.GeofenceManager(appContext)
+
+    val attendanceLocations: StateFlow<List<com.rollcall.app.model.AttendanceLocation>> =
+        userPreferencesRepository.attendanceLocations
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val autoMarkEnabled: StateFlow<Boolean> = userPreferencesRepository.autoMarkEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val autoMarkBackground: StateFlow<Boolean> = userPreferencesRepository.autoMarkBackground
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    fun setAutoMarkEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setAutoMarkEnabled(enabled)
+            // Disabling the feature entirely also tears down any background geofences.
+            if (!enabled) {
+                userPreferencesRepository.setAutoMarkBackground(false)
+                geofenceManager.clear()
+            }
+        }
+    }
+
+    fun setAutoMarkBackground(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setAutoMarkBackground(enabled)
+            if (enabled) geofenceManager.register(userPreferencesRepository.attendanceLocations.first())
+            else geofenceManager.clear()
+        }
+    }
+
+    /** Captures the current GPS position as a saved place. onResult(false) if no fix/permission. */
+    fun addCurrentLocationAsFence(name: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val loc = locationProvider.currentLocation()
+            if (loc == null) { onResult(false); return@launch }
+            val list = userPreferencesRepository.attendanceLocations.first().toMutableList()
+            list.add(
+                com.rollcall.app.model.AttendanceLocation(
+                    id = UUID.randomUUID().toString().take(8),
+                    name = name.ifBlank { "Location ${list.size + 1}" },
+                    latitude = loc.latitude,
+                    longitude = loc.longitude
+                )
+            )
+            userPreferencesRepository.saveAttendanceLocations(list)
+            if (userPreferencesRepository.autoMarkBackground.first()) {
+                geofenceManager.clear()
+                geofenceManager.register(list)
+            }
+            onResult(true)
+        }
+    }
+
+    fun removeAttendanceLocation(id: String) {
+        viewModelScope.launch {
+            val list = userPreferencesRepository.attendanceLocations.first().filterNot { it.id == id }
+            userPreferencesRepository.saveAttendanceLocations(list)
+            geofenceManager.clear()
+            if (list.isNotEmpty() && userPreferencesRepository.autoMarkBackground.first()) {
+                geofenceManager.register(list)
+            }
+        }
+    }
+
+    /** The class scheduled right now that hasn't been marked yet (for the foreground check-in card). */
+    fun currentUnmarkedClass(): com.rollcall.app.data.geo.CurrentClass? {
+        val now = java.time.LocalTime.now()
+        return com.rollcall.app.data.geo.GeoAttendance.currentUnmarkedClass(state.value, now.hour * 60 + now.minute)
+    }
+
+    /** Verifies the user is within a saved place and marks the given class present. */
+    fun checkInWithLocation(periodId: String, subjectId: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val loc = locationProvider.currentLocation()
+            if (loc == null) { onResult(false); return@launch }
+            val fences = userPreferencesRepository.attendanceLocations.first()
+            val within = fences.any {
+                com.rollcall.app.data.geo.GeoAttendance.distanceMeters(
+                    loc.latitude, loc.longitude, it.latitude, it.longitude
+                ) <= it.radiusMeters
+            }
+            if (within) {
+                repository.setMark(com.rollcall.app.data.todayKey(), periodId, subjectId, AttendanceStatus.PRESENT)
+                recordEcosystemEvent("Attendance", "Checked in by location", subjectId)
+                onResult(true)
+            } else onResult(false)
+        }
+    }
+
     // ---- .stk local backup (full snapshot + preferences, overwriting file in Downloads) ----
 
     private val stkBackup = com.rollcall.app.data.backup.StkBackupManager(appContext)

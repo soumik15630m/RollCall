@@ -19,11 +19,17 @@ class SanctuaryBootReceiver : BroadcastReceiver() {
 
             CoroutineScope(Dispatchers.IO).launch {
                 val state = repository.appState.first()
-                val leadMinutes = com.rollcall.app.data.preferences.UserPreferencesRepository(context)
-                    .reminderLeadMinutes.first()
+                val prefs = com.rollcall.app.data.preferences.UserPreferencesRepository(context)
+                val leadMinutes = prefs.reminderLeadMinutes.first()
                 notificationService.scheduleClassAlarms(state, leadMinutes)
                 notificationService.scheduleHabitReminders(state)
                 notificationService.scheduleDailyReminders()
+
+                // Geofences are dropped on reboot — re-register them if background auto-mark is on.
+                if (prefs.autoMarkEnabled.first() && prefs.autoMarkBackground.first()) {
+                    val locations = prefs.attendanceLocations.first()
+                    if (locations.isNotEmpty()) GeofenceManager(context).register(locations)
+                }
             }
         }
     }

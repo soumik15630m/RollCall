@@ -109,6 +109,17 @@ data class Subtask(
     val isCompleted: Boolean
 )
 
+/** A saved place (campus/room) used for location-based automatic attendance marking. */
+@Serializable
+@Immutable
+data class AttendanceLocation(
+    val id: String,
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val radiusMeters: Float = 120f
+)
+
 @Serializable
 @Immutable
 data class Ritual(

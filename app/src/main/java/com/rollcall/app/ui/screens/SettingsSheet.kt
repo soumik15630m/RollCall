@@ -162,6 +162,37 @@ fun SettingsSheetContent(
     val backupFrequency by viewModel.backupFrequency.collectAsState()
     val lastAutoBackupAt by viewModel.lastAutoBackupAt.collectAsState()
     val backupEncrypted by viewModel.backupEncrypted.collectAsState()
+    val autoMarkEnabled by viewModel.autoMarkEnabled.collectAsState()
+    val autoMarkBackground by viewModel.autoMarkBackground.collectAsState()
+    val attendanceLocations by viewModel.attendanceLocations.collectAsState()
+
+    fun hasFineLocation(): Boolean =
+        androidx.core.content.ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+    var pendingLocationAction by remember { mutableStateOf<String?>(null) }
+    val fineLocationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            when (pendingLocationAction) {
+                "enable" -> viewModel.setAutoMarkEnabled(true)
+                "add" -> viewModel.addCurrentLocationAsFence("") { ok ->
+                    android.widget.Toast.makeText(
+                        context,
+                        if (ok) "Saved this place." else "Couldn't get a location fix.",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        } else {
+            android.widget.Toast.makeText(context, "Location permission is needed for this.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        pendingLocationAction = null
+    }
+    val backgroundLocationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.setAutoMarkBackground(true)
+        else android.widget.Toast.makeText(context, "Allow \"all the time\" location to auto-mark in the background.", android.widget.Toast.LENGTH_LONG).show()
+    }
     var showStkRestoreConfirm by remember { mutableStateOf(false) }
     var restorePassphrasePrompt by remember { mutableStateOf(false) }
     val routeKey = currentRouteKey(currentRoute)
@@ -311,6 +342,58 @@ fun SettingsSheetContent(
             BentoCard {
                 com.rollcall.app.ui.components.ThemeSettingsSection(viewModel = viewModel)
             }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        var openLocation by rememberSaveable { mutableStateOf(false) }
+        SettingsCategory(
+            title = "Automatic attendance (location)",
+            subtitle = "Mark present when you're at class — on arrival or with one tap",
+            expanded = openLocation,
+            onToggle = { openLocation = !openLocation }
+        ) {
+            LocationAutoMarkCard(
+                enabled = autoMarkEnabled,
+                background = autoMarkBackground,
+                locations = attendanceLocations,
+                onToggleEnabled = { enable ->
+                    if (!enable) {
+                        viewModel.setAutoMarkEnabled(false)
+                    } else if (hasFineLocation()) {
+                        viewModel.setAutoMarkEnabled(true)
+                    } else {
+                        pendingLocationAction = "enable"
+                        fineLocationLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                    }
+                },
+                onToggleBackground = { enable ->
+                    if (!enable) {
+                        viewModel.setAutoMarkBackground(false)
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        backgroundLocationLauncher.launch(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                    } else {
+                        viewModel.setAutoMarkBackground(true)
+                    }
+                },
+                onAddCurrentLocation = {
+                    if (hasFineLocation()) {
+                        viewModel.addCurrentLocationAsFence("") { ok ->
+                            android.widget.Toast.makeText(
+                                context,
+                                if (ok) "Saved this place." else "Couldn't get a location fix.",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    } else {
+                        pendingLocationAction = "add"
+                        fineLocationLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                    }
+                },
+                onRemoveLocation = { viewModel.removeAttendanceLocation(it) }
+            )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -1247,6 +1330,102 @@ private fun SectionTitle(text: String) {
         modifier = Modifier.padding(top = 24.dp, bottom = 10.dp),
         fontWeight = FontWeight.Bold
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LocationAutoMarkCard(
+    enabled: Boolean,
+    background: Boolean,
+    locations: List<com.rollcall.app.model.AttendanceLocation>,
+    onToggleEnabled: (Boolean) -> Unit,
+    onToggleBackground: (Boolean) -> Unit,
+    onAddCurrentLocation: () -> Unit,
+    onRemoveLocation: (String) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    BentoCard {
+        Text("AUTOMATIC ATTENDANCE", fontSize = 11.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
+        Text(
+            text = "Save the places where your classes happen. RollCall can then mark you present the moment you arrive, or with one tap from the Today screen.",
+            fontSize = 13.sp,
+            color = colors.inkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 8.dp, bottom = 6.dp)
+        )
+        SettingRow("Enable location marking") {
+            Switch(
+                checked = enabled,
+                onCheckedChange = {
+                    SanctuaryHaptics.success(haptic)
+                    onToggleEnabled(it)
+                }
+            )
+        }
+
+        if (enabled) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("Saved places", fontSize = 11.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+            if (locations.isEmpty()) {
+                Text(
+                    "No places saved yet. Stand at your classroom/campus and tap \"Add current location\".",
+                    fontSize = 12.sp, color = colors.inkFaint, fontFamily = BodyFont, lineHeight = 17.sp
+                )
+            } else {
+                locations.forEach { loc ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(loc.name, fontSize = 14.sp, color = colors.ink, fontFamily = BodyFont)
+                            Text(
+                                "±${loc.radiusMeters.toInt()}m · ${"%.4f".format(loc.latitude)}, ${"%.4f".format(loc.longitude)}",
+                                fontSize = 11.sp, color = colors.inkFaint, fontFamily = MonoFont
+                            )
+                        }
+                        TextButton(onClick = {
+                            SanctuaryHaptics.cost(haptic)
+                            onRemoveLocation(loc.id)
+                        }) { Text("Remove") }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            FilledTonalButton(onClick = {
+                SanctuaryHaptics.tick(haptic)
+                onAddCurrentLocation()
+            }) { Text("Add current location") }
+
+            Spacer(modifier = Modifier.height(16.dp))
+            DividerSoft()
+            Spacer(modifier = Modifier.height(12.dp))
+            SettingRow("Auto-mark in the background") {
+                Switch(
+                    checked = background,
+                    onCheckedChange = {
+                        SanctuaryHaptics.tick(haptic)
+                        onToggleBackground(it)
+                    }
+                )
+            }
+            Text(
+                text = if (background) {
+                    "On: RollCall marks you present automatically when you arrive, even if the app is closed. Needs \"Allow all the time\" location and may use a little more battery."
+                } else {
+                    "Off: open the app and use the one-tap check-in on Today. No background location, easiest on battery."
+                },
+                fontSize = 12.sp,
+                color = colors.inkFaint,
+                fontFamily = BodyFont,
+                lineHeight = 17.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
 }
 
 @Composable
