@@ -1,55 +1,76 @@
 # Over-the-air (OTA) updates
 
-The app checks for a newer build on every launch and from **Settings → App & updates → Check for
-updates**. If a newer build is advertised it downloads the APK and launches the installer — no
-manual sideloading.
+The app checks for a newer build on every launch and from Settings > App and updates >
+Check for updates. If a newer build is advertised it downloads the APK and launches the
+installer. No manual sideloading.
 
-## How it decides there's an update
+## How it decides there is an update
 
-On launch it fetches a small JSON manifest and compares its `versionCode` to the installed build's
-`versionCode`. If the manifest's is higher, it prompts to update.
+On launch it fetches a small JSON manifest and compares its `versionCode` to the installed
+build's `versionCode`. If the manifest's is higher, it prompts to update.
 
 Manifest URL (in `AppUpdater.MANIFEST_URL`):
 
 ```
-https://github.com/Soumik15630m/RollCall-Android/releases/latest/download/update.json
+https://github.com/soumik15630m/RollCall/releases/latest/download/update.json
 ```
 
-> If your GitHub username/repo differ, edit `MANIFEST_URL` in
-> `app/src/main/java/com/rollcall/app/data/update/AppUpdater.kt` (and the `apkUrl` in `update.json`).
-> The repo must be **public** for the app to fetch these without auth.
+The repo must be public for the app to fetch this without auth. If you rename the repo,
+update `MANIFEST_URL` in `app/src/main/java/com/rollcall/app/data/update/AppUpdater.kt`.
 
-## Releasing a new build (the workflow)
+## Releasing a new build (automated)
 
-1. Bump the version in `app/build.gradle.kts`:
-   ```kotlin
-   versionCode = 2      // must increase every release
+Releases are built and published by GitHub Actions (`.github/workflows/release.yml`).
+
+1. Bump the version in `app/build.gradle.kts` (versionCode must increase every release):
+   ```
+   versionCode = 2
    versionName = "1.1"
    ```
-2. Build the release APK:
-   ```bash
-   ./gradlew :app:assembleRelease
+2. Commit, then tag and push:
    ```
-   Output: `app/build/outputs/apk/release/app-release.apk`
-3. Edit `update.json` — set `versionCode`, `versionName`, `notes` to match.
-4. Create a **GitHub Release** (tag e.g. `v1.1`) and upload **both** assets:
-   - `app-release.apk`
-   - `update.json`
+   git commit -am "release 1.1"
+   git tag v1.1
+   git push origin v1.1
+   ```
+3. The workflow builds the signed release APK, generates `update.json`, and publishes a
+   GitHub Release with both assets attached.
+4. Open the app. It finds the update and installs it.
 
-   Because the app hits the `releases/latest/download/…` permalink, it always resolves to the newest
-   release's assets — the URL never changes.
-5. Open the app → it finds the update and installs it.
+Because the app hits the `releases/latest/download/...` permalink, the URL never changes.
+
+## Required CI secrets
+
+The workflow signs the release with your keystore, supplied as encrypted repo secrets:
+
+- `RELEASE_KEYSTORE_B64` - base64 of `signing/rollcall-release.jks`
+- `RELEASE_STORE_PASSWORD`
+- `RELEASE_KEY_ALIAS`
+- `RELEASE_KEY_PASSWORD`
+
+Set them once with the gh CLI, for example:
+
+```
+base64 -w0 signing/rollcall-release.jks | gh secret set RELEASE_KEYSTORE_B64
+gh secret set RELEASE_STORE_PASSWORD --body "rollcall-ota"
+gh secret set RELEASE_KEY_ALIAS --body "rollcall"
+gh secret set RELEASE_KEY_PASSWORD --body "rollcall-ota"
+```
 
 ## First-time install caveat
 
-Installing an APK from outside the Play Store requires the user to allow **"Install unknown apps"**
-for RollCall the first time (Android shows this prompt automatically). After that, updates are
-one-tap.
+Installing an APK from outside the Play Store requires allowing "Install unknown apps" for
+RollCall the first time (Android shows this prompt automatically). After that, updates are
+one tap.
+
+## Signing continuity
+
+Keep signing every release with the same key, or Android refuses to update in place. This
+project uses a dedicated key at `signing/rollcall-release.jks` (kept out of git; provided to
+CI via the secrets above). If you were previously running a debug-signed build, uninstall it
+once before installing the first release-signed build.
 
 ## Notes
 
-- The download uses the system DownloadManager (survives app being backgrounded) and overwrites the
-  previous APK, so it never accumulates files.
-- Keep signing the release with the **same key** across versions, or Android will refuse to update
-  in place. (Currently the release is signed with the debug key for convenience — fine for personal
-  testing; switch to a stable keystore before wider distribution.)
+- The download uses the system DownloadManager (survives the app being backgrounded) and
+  overwrites the previous APK, so files never accumulate.

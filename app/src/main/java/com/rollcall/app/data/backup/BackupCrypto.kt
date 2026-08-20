@@ -16,12 +16,12 @@ import javax.crypto.spec.SecretKeySpec
  * Crypto helpers for encrypted `.stk` backups.
  *
  * Two independent things live here:
- *  1. Passphrase-derived AES-GCM for the backup file itself (PBKDF2 → AES-256-GCM). The passphrase
- *     never leaves the device inside the file — only a random salt and IV do — so the file can only
+ *  1. Passphrase-derived AES-GCM for the backup file itself (PBKDF2 -> AES-256-GCM). The passphrase
+ *     never leaves the device inside the file - only a random salt and IV do - so the file can only
  *     be opened by someone who knows the passphrase.
  *  2. A device-bound Android Keystore key used to store the user's passphrase at rest, so scheduled
  *     backups can encrypt unattended. That key is hardware-backed where available and is wiped on
- *     uninstall — which is exactly why a restore on a fresh install must re-prompt for the passphrase.
+ *     uninstall - which is exactly why a restore on a fresh install must re-prompt for the passphrase.
  */
 object BackupCrypto {
 

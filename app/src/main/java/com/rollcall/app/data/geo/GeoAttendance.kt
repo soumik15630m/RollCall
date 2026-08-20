@@ -31,7 +31,7 @@ object GeoAttendance {
         if (state.settings.weeklyOff.contains(dayKey)) return null
 
         val slots = generateSlots(state.settings)
-        // Pick the latest slot whose [start, end + grace) window contains now — the current class,
+        // Pick the latest slot whose [start, end + grace) window contains now - the current class,
         // or the one that just ended if we're still inside its grace window.
         val slot = slots.lastOrNull {
             nowMinutes >= it.startMinutes && nowMinutes < it.endMinutes + graceMinutes

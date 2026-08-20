@@ -25,7 +25,7 @@ import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
 
 /**
- * Full-screen map picker (OpenStreetMap via osmdroid — no API key needed). Tap the map to drop a
+ * Full-screen map picker (OpenStreetMap via osmdroid - no API key needed). Tap the map to drop a
  * pin, tune the radius, name it, and save.
  */
 @Composable

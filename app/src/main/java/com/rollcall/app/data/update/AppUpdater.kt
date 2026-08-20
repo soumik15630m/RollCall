@@ -26,12 +26,12 @@ data class UpdateInfo(
 )
 
 /**
- * Minimal self-hosted OTA updater. It reads a small JSON manifest (hosted anywhere — e.g. a GitHub
+ * Minimal self-hosted OTA updater. It reads a small JSON manifest (hosted anywhere - e.g. a GitHub
  * release), and if it advertises a higher versionCode than this build, downloads the APK via the
  * system DownloadManager and fires the package installer. No Play Store, no backend.
  *
  * Manifest shape:
- * { "versionCode": 2, "versionName": "1.1", "notes": "What changed", "apkUrl": "https://…/app-release.apk" }
+ * { "versionCode": 2, "versionName": "1.1", "notes": "What changed", "apkUrl": "https://.../app-release.apk" }
  */
 class AppUpdater(private val context: Context) {
 
@@ -61,7 +61,7 @@ class AppUpdater(private val context: Context) {
 
         val request = DownloadManager.Request(Uri.parse(info.apkUrl))
             .setTitle("RollCall ${info.versionName}")
-            .setDescription("Downloading update…")
+            .setDescription("Downloading update...")
             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, FILE_NAME)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setMimeType(APK_MIME)
@@ -118,7 +118,7 @@ class AppUpdater(private val context: Context) {
         // With GitHub Releases you can keep this stable and just upload a new update.json + APK to
         // each release: the "latest/download" path always resolves to the newest release's assets.
         const val MANIFEST_URL =
-            "https://github.com/Soumik15630m/RollCall-Android/releases/latest/download/update.json"
+            "https://github.com/soumik15630m/RollCall/releases/latest/download/update.json"
 
         val currentBuild: Int get() = BuildConfig.VERSION_CODE
     }

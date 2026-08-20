@@ -60,7 +60,7 @@ class GeofenceReceiver : BroadcastReceiver() {
                 val service = SanctuaryNotificationService(context)
                 service.showHubAlert(
                     title = "Marked present automatically",
-                    message = "${state.subjectName(current.subjectId)} · ${current.slotLabel} — on arrival"
+                    message = "${state.subjectName(current.subjectId)} - ${current.slotLabel} - on arrival"
                 )
             } finally {
                 pending.finish()

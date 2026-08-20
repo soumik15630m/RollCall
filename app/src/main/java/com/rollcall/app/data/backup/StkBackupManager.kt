@@ -17,11 +17,11 @@ import java.security.MessageDigest
  *
  * The file is a small JSON envelope: `{ magic, version, hash, payload }` where `payload` is the
  * base64 of the full backup JSON and `hash` is `SHA-256(payload + SALT)`. The salt is baked into
- * the app, so the file is tamper-evident and not casually human-readable — but this is integrity
+ * the app, so the file is tamper-evident and not casually human-readable - but this is integrity
  * protection and obfuscation, NOT encryption. Anyone with the app could decode it.
  *
  * The file lives in shared Downloads (`Download/RollCall/rollcall_backup.stk`) so it survives an
- * uninstall/reinstall — that's what lets a fresh install offer to restore it. Every write
+ * uninstall/reinstall - that's what lets a fresh install offer to restore it. Every write
  * overwrites the same file, so it never accumulates.
  */
 class StkBackupManager(private val context: Context) {
@@ -163,7 +163,7 @@ class StkBackupManager(private val context: Context) {
         private const val DISPLAY_NAME = "rollcall_backup.stk"
         // Environment.DIRECTORY_DOWNLOADS resolves to "Download".
         private const val RELATIVE_PATH = "Download/RollCall/"
-        // Integrity salt. Not a secret key — see the class doc: this is tamper-evidence, not crypto.
+        // Integrity salt. Not a secret key - see the class doc: this is tamper-evidence, not crypto.
         private const val SALT = "rollcall.sanctuary.stk.v1"
     }
 }

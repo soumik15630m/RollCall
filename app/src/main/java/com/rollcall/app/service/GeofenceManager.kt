@@ -40,7 +40,7 @@ class GeofenceManager(private val context: Context) {
                 .setExpirationDuration(Geofence.NEVER_EXPIRE)
                 .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER)
                 // Let the OS batch/delay delivery by up to ~2 min. Hardware geofencing then stays in
-                // a low-power state instead of polling GPS — far easier on the battery, and the grace
+                // a low-power state instead of polling GPS - far easier on the battery, and the grace
                 // window means a couple of minutes' latency still marks you present in time.
                 .setNotificationResponsiveness(120_000)
                 .build()

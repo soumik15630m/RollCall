@@ -146,7 +146,7 @@ fun TodayScreen(
                             Text("CLASS NOW", fontSize = 11.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "${subjects.find { it.id == checkInCandidate.subjectId }?.name ?: "Class"} · ${checkInCandidate.slotLabel}",
+                                text = "${subjects.find { it.id == checkInCandidate.subjectId }?.name ?: "Class"} - ${checkInCandidate.slotLabel}",
                                 fontSize = 15.sp,
                                 color = colors.ink,
                                 fontFamily = BodyFont

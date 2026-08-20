@@ -19,6 +19,21 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        create("release") {
+            // A dedicated, stable key committed to the repo so CI and local builds produce
+            // identically-signed APKs. That signature continuity is what lets the in-app OTA
+            // updater install a new build over an old one. Env vars let CI override with secrets
+            // later without touching this file. Note: this is a personal-distribution key, not a
+            // Play Store upload key.
+            val storePath = System.getenv("RELEASE_STORE_FILE") ?: "../signing/rollcall-release.jks"
+            storeFile = file(storePath)
+            storePassword = System.getenv("RELEASE_STORE_PASSWORD") ?: "rollcall-ota"
+            keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: "rollcall"
+            keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: "rollcall-ota"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -27,9 +42,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Dev convenience: sign release with the debug key so it installs for local
-            // performance testing. Replace with a real keystore before any store release.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
