@@ -1370,6 +1370,20 @@ class AttendanceViewModel @Inject constructor(
         }
     }
 
+    // ---- In-app OTA updates ----
+
+    private val appUpdater = com.rollcall.app.data.update.AppUpdater(appContext)
+    val currentVersionName: String get() = appUpdater.currentVersionName
+    val currentVersionCode: Int get() = appUpdater.currentVersionCode
+
+    fun checkForUpdate(onResult: (com.rollcall.app.data.update.UpdateInfo?) -> Unit) {
+        viewModelScope.launch { onResult(appUpdater.check()) }
+    }
+
+    fun downloadUpdate(info: com.rollcall.app.data.update.UpdateInfo) {
+        appUpdater.downloadAndInstall(info)
+    }
+
     // ---- .stk local backup (full snapshot + preferences, overwriting file in Downloads) ----
 
     private val stkBackup = com.rollcall.app.data.backup.StkBackupManager(appContext)

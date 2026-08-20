@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Downloaded OTA APKs live in the app's external files dir. -->
+    <external-files-path name="updates" path="Download/" />
+    <cache-path name="cache" path="." />
+</paths>

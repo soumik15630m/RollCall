@@ -105,9 +105,11 @@ fun RollCallApp() {
     // On launch: run a due auto-backup, and offer to restore a local .stk if this install is empty.
     var showRestorePrompt by remember { mutableStateOf(false) }
     var restorePassphrasePrompt by remember { mutableStateOf(false) }
+    var launchUpdate by remember { mutableStateOf<com.rollcall.app.data.update.UpdateInfo?>(null) }
     LaunchedEffect(Unit) {
         viewModel.runAutoBackupIfDue()
         viewModel.checkRestoreOnLaunch { available -> if (available) showRestorePrompt = true }
+        viewModel.checkForUpdate { info -> if (info != null) launchUpdate = info }
     }
 
     LaunchedEffect(Unit) {
@@ -368,6 +370,25 @@ fun RollCallApp() {
                             }
 
                             com.rollcall.app.ui.components.CelebrationHost(viewModel)
+
+                            launchUpdate?.let { info ->
+                                val ctx = androidx.compose.ui.platform.LocalContext.current
+                                AlertDialog(
+                                    onDismissRequest = { launchUpdate = null },
+                                    title = { Text("Update available") },
+                                    text = { Text("Version ${info.versionName} is ready to install." + if (info.notes.isNotBlank()) "\n\n${info.notes}" else "") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            viewModel.downloadUpdate(info)
+                                            launchUpdate = null
+                                            android.widget.Toast.makeText(ctx, "Downloading update…", android.widget.Toast.LENGTH_SHORT).show()
+                                        }) { Text("Update") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { launchUpdate = null }) { Text("Later") }
+                                    }
+                                )
+                            }
 
                             if (showRestorePrompt) {
                                 val restoreHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current

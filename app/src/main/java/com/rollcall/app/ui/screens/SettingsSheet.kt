@@ -170,6 +170,27 @@ fun SettingsSheetContent(
     var showMapPicker by remember { mutableStateOf(false) }
     var mapCenter by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var editingOnMap by remember { mutableStateOf<com.rollcall.app.model.AttendanceLocation?>(null) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var updateInfo by remember { mutableStateOf<com.rollcall.app.data.update.UpdateInfo?>(null) }
+
+    fun requestBatteryExemption() {
+        runCatching {
+            context.startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .setData(Uri.parse("package:${context.packageName}"))
+            )
+        }
+    }
+
+    fun ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     fun hasFineLocation(): Boolean =
         androidx.core.content.ContextCompat.checkSelfPermission(
@@ -180,7 +201,7 @@ fun SettingsSheetContent(
     val fineLocationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             when (pendingLocationAction) {
-                "enable" -> viewModel.setAutoMarkEnabled(true)
+                "enable" -> { viewModel.setAutoMarkEnabled(true); ensureNotificationPermission() }
                 "add" -> viewModel.addCurrentLocationAsFence("") { ok ->
                     android.widget.Toast.makeText(
                         context,
@@ -391,11 +412,13 @@ fun SettingsSheetContent(
                         viewModel.setAutoMarkEnabled(false)
                     } else if (hasFineLocation()) {
                         viewModel.setAutoMarkEnabled(true)
+                        ensureNotificationPermission()
                     } else {
                         pendingLocationAction = "enable"
                         fineLocationLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
                     }
                 },
+                onImproveReliability = { requestBatteryExemption() },
                 onToggleBackground = { enable ->
                     if (!enable) {
                         viewModel.setAutoMarkBackground(false)
@@ -467,7 +490,68 @@ fun SettingsSheetContent(
         )
         }
 
+        Spacer(modifier = Modifier.height(10.dp))
+
+        var openUpdates by rememberSaveable { mutableStateOf(false) }
+        SettingsCategory(
+            title = "App & updates",
+            subtitle = "Version ${viewModel.currentVersionName} · check for a new build over the air",
+            expanded = openUpdates,
+            onToggle = { openUpdates = !openUpdates }
+        ) {
+            BentoCard {
+                Text("SOFTWARE UPDATE", fontSize = 11.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Installed: ${viewModel.currentVersionName} (build ${viewModel.currentVersionCode}). Updates download and install straight from here — no sideloading.",
+                    fontSize = 13.sp,
+                    color = colors.inkDim,
+                    fontFamily = BodyFont,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 12.dp)
+                )
+                Button(
+                    onClick = {
+                        if (checkingUpdate) return@Button
+                        checkingUpdate = true
+                        SanctuaryHaptics.tick(haptic)
+                        viewModel.checkForUpdate { info ->
+                            checkingUpdate = false
+                            if (info != null) updateInfo = info
+                            else android.widget.Toast.makeText(context, "You're on the latest version.", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    enabled = !checkingUpdate
+                ) { Text(if (checkingUpdate) "Checking…" else "Check for updates") }
+            }
+        }
+
         Spacer(modifier = Modifier.height(48.dp))
+    }
+
+    updateInfo?.let { info ->
+        AlertDialog(
+            onDismissRequest = { updateInfo = null },
+            title = { Text("Update available") },
+            text = {
+                Column {
+                    Text("Version ${info.versionName} (build ${info.versionCode}) is available.", fontFamily = BodyFont)
+                    if (info.notes.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(info.notes, fontSize = 13.sp, color = colors.inkDim, fontFamily = BodyFont, lineHeight = 18.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.downloadUpdate(info)
+                    updateInfo = null
+                    android.widget.Toast.makeText(context, "Downloading update…", android.widget.Toast.LENGTH_SHORT).show()
+                }) { Text("Download & install") }
+            },
+            dismissButton = {
+                TextButton(onClick = { updateInfo = null }) { Text("Later") }
+            }
+        )
     }
 
     if (showStkRestoreConfirm) {
@@ -1407,6 +1491,7 @@ private fun LocationAutoMarkCard(
     onUpdateLocation: (com.rollcall.app.model.AttendanceLocation) -> Unit,
     onEditOnMap: (com.rollcall.app.model.AttendanceLocation) -> Unit,
     onPickOnMap: () -> Unit,
+    onImproveReliability: () -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
     onToggleBackground: (Boolean) -> Unit,
     onAddCurrentLocation: () -> Unit,
@@ -1594,6 +1679,21 @@ private fun LocationAutoMarkCard(
                 lineHeight = 17.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )
+            if (background) {
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(onClick = {
+                    SanctuaryHaptics.tick(haptic)
+                    onImproveReliability()
+                }) { Text("Improve background reliability") }
+                Text(
+                    text = "Some phones aggressively stop background apps. Allowing unrestricted battery use keeps arrivals from being missed. Geofences already run in a low-power mode, so this stays light.",
+                    fontSize = 11.sp,
+                    color = colors.inkFaint,
+                    fontFamily = BodyFont,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
         }
     }
 

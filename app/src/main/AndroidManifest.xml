@@ -17,6 +17,10 @@
     <!-- Map tiles for the opt-in "pick on map" location picker (OpenStreetMap). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Ask to be exempt from battery optimisation so background geofences aren't killed (opt-in). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- In-app OTA updates: download + install the newer APK. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".RollCallApplication"
@@ -40,6 +44,16 @@
         <receiver android:name=".service.NotificationReceiver" android:exported="false" />
 
         <receiver android:name=".service.GeofenceReceiver" android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <receiver android:name=".service.SanctuaryBootReceiver" android:exported="false">
             <intent-filter>
