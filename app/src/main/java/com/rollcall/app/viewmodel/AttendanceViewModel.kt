@@ -1232,8 +1232,15 @@ class AttendanceViewModel @Inject constructor(
     val attendanceGraceMinutes: StateFlow<Int> = userPreferencesRepository.attendanceGraceMinutes
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 10)
 
+    val locationPerSubject: StateFlow<Boolean> = userPreferencesRepository.locationPerSubject
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
     fun setAttendanceGraceMinutes(minutes: Int) {
         viewModelScope.launch { userPreferencesRepository.setAttendanceGraceMinutes(minutes) }
+    }
+
+    fun setLocationPerSubject(enabled: Boolean) {
+        viewModelScope.launch { userPreferencesRepository.setLocationPerSubject(enabled) }
     }
 
     fun setAutoMarkEnabled(enabled: Boolean) {
@@ -1292,6 +1299,35 @@ class AttendanceViewModel @Inject constructor(
         }
     }
 
+    /** Best-effort current lat/lng for centering the map picker. */
+    fun fetchCurrentLatLng(onResult: (Double?, Double?) -> Unit) {
+        viewModelScope.launch {
+            val loc = locationProvider.currentLocation()
+            onResult(loc?.latitude, loc?.longitude)
+        }
+    }
+
+    /** Adds a place chosen on the map (opt-in picker). */
+    fun addPickedLocation(name: String, latitude: Double, longitude: Double, radiusMeters: Float) {
+        viewModelScope.launch {
+            val list = userPreferencesRepository.attendanceLocations.first().toMutableList()
+            list.add(
+                com.rollcall.app.model.AttendanceLocation(
+                    id = UUID.randomUUID().toString().take(8),
+                    name = name.ifBlank { "Location ${list.size + 1}" },
+                    latitude = latitude,
+                    longitude = longitude,
+                    radiusMeters = radiusMeters.coerceIn(50f, 500f)
+                )
+            )
+            userPreferencesRepository.saveAttendanceLocations(list)
+            if (userPreferencesRepository.autoMarkBackground.first()) {
+                geofenceManager.clear()
+                geofenceManager.register(list)
+            }
+        }
+    }
+
     fun removeAttendanceLocation(id: String) {
         viewModelScope.launch {
             val list = userPreferencesRepository.attendanceLocations.first().filterNot { it.id == id }
@@ -1316,7 +1352,11 @@ class AttendanceViewModel @Inject constructor(
         viewModelScope.launch {
             val loc = locationProvider.currentLocation()
             if (loc == null) { onResult(false); return@launch }
-            val fences = userPreferencesRepository.attendanceLocations.first()
+            val perSubject = userPreferencesRepository.locationPerSubject.first()
+            val fences = userPreferencesRepository.attendanceLocations.first().filter {
+                // When per-subject matching is on, only consider places tied to this subject (or to none).
+                !perSubject || it.subjectIds.isEmpty() || it.subjectIds.contains(subjectId)
+            }
             val within = fences.any {
                 com.rollcall.app.data.geo.GeoAttendance.distanceMeters(
                     loc.latitude, loc.longitude, it.latitude, it.longitude

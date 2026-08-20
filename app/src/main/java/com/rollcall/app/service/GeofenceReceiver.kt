@@ -43,12 +43,24 @@ class GeofenceReceiver : BroadcastReceiver() {
                 val now = java.time.LocalTime.now()
                 val current = GeoAttendance.currentUnmarkedClass(state, now.hour * 60 + now.minute, grace) ?: return@launch
 
+                // When per-subject matching is on, only auto-mark if a fence the user actually entered
+                // is tied to this class's subject (or to no subject at all).
+                if (prefs.locationPerSubject.first()) {
+                    val enteredIds = event.triggeringGeofences?.map { it.requestId }?.toSet() ?: emptySet()
+                    val places = prefs.attendanceLocations.first()
+                    val matches = places.any {
+                        it.id in enteredIds && (it.subjectIds.isEmpty() || it.subjectIds.contains(current.subjectId))
+                    }
+                    if (!matches) return@launch
+                }
+
                 repository.setMark(todayKey(), current.periodId, current.subjectId, AttendanceStatus.PRESENT)
 
+                // Confirmation notification for the auto-mark.
                 val service = SanctuaryNotificationService(context)
                 service.showHubAlert(
-                    title = "Marked present",
-                    message = "${state.subjectName(current.subjectId)} · ${current.slotLabel} (auto, on arrival)"
+                    title = "Marked present automatically",
+                    message = "${state.subjectName(current.subjectId)} · ${current.slotLabel} — on arrival"
                 )
             } finally {
                 pending.finish()

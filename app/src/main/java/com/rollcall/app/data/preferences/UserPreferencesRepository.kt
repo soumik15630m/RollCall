@@ -75,6 +75,8 @@ class UserPreferencesRepository(private val context: Context) {
         val AUTO_MARK_BACKGROUND = booleanPreferencesKey("auto_mark_background")
         // Minutes after a class starts during which you can still be marked present / get a late nudge.
         val ATTENDANCE_GRACE_MINUTES = intPreferencesKey("attendance_grace_minutes")
+        // Opt-in: only auto-mark a class when you're at a place assigned to that class's subject.
+        val LOCATION_PER_SUBJECT = booleanPreferencesKey("location_per_subject")
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -256,6 +258,7 @@ class UserPreferencesRepository(private val context: Context) {
     val autoMarkEnabled: Flow<Boolean> = prefs.map { it[PreferencesKeys.AUTO_MARK_ENABLED] ?: false }
     val autoMarkBackground: Flow<Boolean> = prefs.map { it[PreferencesKeys.AUTO_MARK_BACKGROUND] ?: false }
     val attendanceGraceMinutes: Flow<Int> = prefs.map { it[PreferencesKeys.ATTENDANCE_GRACE_MINUTES] ?: 10 }
+    val locationPerSubject: Flow<Boolean> = prefs.map { it[PreferencesKeys.LOCATION_PER_SUBJECT] ?: false }
 
     suspend fun setOnboardingShown() {
         context.dataStore.edit { preferences ->
@@ -509,6 +512,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setAttendanceGraceMinutes(minutes: Int) {
         context.dataStore.edit { it[PreferencesKeys.ATTENDANCE_GRACE_MINUTES] = minutes.coerceIn(0, 60) }
+    }
+
+    suspend fun setLocationPerSubject(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.LOCATION_PER_SUBJECT] = enabled }
     }
 
     /**

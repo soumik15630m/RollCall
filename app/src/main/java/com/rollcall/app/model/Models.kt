@@ -117,7 +117,9 @@ data class AttendanceLocation(
     val name: String,
     val latitude: Double,
     val longitude: Double,
-    val radiusMeters: Float = 120f
+    val radiusMeters: Float = 120f,
+    // Subjects this place is tied to (only used when per-subject matching is on). Empty = any class.
+    val subjectIds: List<String> = emptyList()
 )
 
 @Serializable

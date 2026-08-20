@@ -166,6 +166,9 @@ fun SettingsSheetContent(
     val autoMarkBackground by viewModel.autoMarkBackground.collectAsState()
     val attendanceLocations by viewModel.attendanceLocations.collectAsState()
     val attendanceGraceMinutes by viewModel.attendanceGraceMinutes.collectAsState()
+    val locationPerSubject by viewModel.locationPerSubject.collectAsState()
+    var showMapPicker by remember { mutableStateOf(false) }
+    var mapCenter by remember { mutableStateOf<Pair<Double, Double>?>(null) }
 
     fun hasFineLocation(): Boolean =
         androidx.core.content.ContextCompat.checkSelfPermission(
@@ -183,6 +186,10 @@ fun SettingsSheetContent(
                         if (ok) "Saved this place." else "Couldn't get a location fix.",
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
+                }
+                "map" -> viewModel.fetchCurrentLatLng { lat, lng ->
+                    mapCenter = if (lat != null && lng != null) lat to lng else null
+                    showMapPicker = true
                 }
             }
         } else {
@@ -361,8 +368,22 @@ fun SettingsSheetContent(
                 background = autoMarkBackground,
                 locations = attendanceLocations,
                 graceMinutes = attendanceGraceMinutes,
+                perSubject = locationPerSubject,
+                subjects = state.subjects,
+                onTogglePerSubject = { viewModel.setLocationPerSubject(it) },
                 onSetGrace = { viewModel.setAttendanceGraceMinutes(it) },
                 onUpdateLocation = { viewModel.updateAttendanceLocation(it) },
+                onPickOnMap = {
+                    if (hasFineLocation()) {
+                        viewModel.fetchCurrentLatLng { lat, lng ->
+                            mapCenter = if (lat != null && lng != null) lat to lng else null
+                            showMapPicker = true
+                        }
+                    } else {
+                        pendingLocationAction = "map"
+                        fineLocationLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                    }
+                },
                 onToggleEnabled = { enable ->
                     if (!enable) {
                         viewModel.setAutoMarkEnabled(false)
@@ -460,6 +481,19 @@ fun SettingsSheetContent(
             },
             dismissButton = {
                 TextButton(onClick = { showStkRestoreConfirm = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showMapPicker) {
+        MapPickerDialog(
+            initialLat = mapCenter?.first,
+            initialLng = mapCenter?.second,
+            onDismiss = { showMapPicker = false },
+            onSave = { name, lat, lng, radius ->
+                viewModel.addPickedLocation(name, lat, lng, radius)
+                showMapPicker = false
+                android.widget.Toast.makeText(context, "Saved this place.", android.widget.Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -1343,8 +1377,12 @@ private fun LocationAutoMarkCard(
     background: Boolean,
     locations: List<com.rollcall.app.model.AttendanceLocation>,
     graceMinutes: Int,
+    perSubject: Boolean,
+    subjects: List<com.rollcall.app.model.Subject>,
+    onTogglePerSubject: (Boolean) -> Unit,
     onSetGrace: (Int) -> Unit,
     onUpdateLocation: (com.rollcall.app.model.AttendanceLocation) -> Unit,
+    onPickOnMap: () -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
     onToggleBackground: (Boolean) -> Unit,
     onAddCurrentLocation: () -> Unit,
@@ -1418,15 +1456,64 @@ private fun LocationAutoMarkCard(
                                 StepButton("+") { onUpdateLocation(loc.copy(radiusMeters = (loc.radiusMeters + 25f).coerceIn(50f, 500f))) }
                             }
                         }
+                        if (perSubject && subjects.isNotEmpty()) {
+                            Text("Applies to", fontSize = 11.sp, color = colors.inkFaint, modifier = Modifier.padding(top = 6.dp))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                subjects.forEach { subject ->
+                                    val selected = loc.subjectIds.contains(subject.id)
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            SanctuaryHaptics.tick(haptic)
+                                            val next = if (selected) loc.subjectIds - subject.id else loc.subjectIds + subject.id
+                                            onUpdateLocation(loc.copy(subjectIds = next))
+                                        },
+                                        label = { Text(subject.name, fontSize = 11.sp) }
+                                    )
+                                }
+                            }
+                        }
                     }
                     DividerSoft()
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
-            FilledTonalButton(onClick = {
-                SanctuaryHaptics.tick(haptic)
-                onAddCurrentLocation()
-            }) { Text("Add current location") }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = {
+                    SanctuaryHaptics.tick(haptic)
+                    onAddCurrentLocation()
+                }) { Text("Add current location") }
+                OutlinedButton(onClick = {
+                    SanctuaryHaptics.tick(haptic)
+                    onPickOnMap()
+                }) { Text("Pick on map") }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+            DividerSoft()
+            Spacer(modifier = Modifier.height(12.dp))
+            // Per-subject matching (opt-in).
+            SettingRow("Match places to subjects") {
+                Switch(
+                    checked = perSubject,
+                    onCheckedChange = {
+                        SanctuaryHaptics.tick(haptic)
+                        onTogglePerSubject(it)
+                    }
+                )
+            }
+            Text(
+                text = if (perSubject) {
+                    "On: a class is only auto-marked when you're at a place assigned to its subject (places with no subjects still count for any class). Assign subjects under each place above."
+                } else {
+                    "Off: any saved place counts for whichever class is on now."
+                },
+                fontSize = 12.sp,
+                color = colors.inkFaint,
+                fontFamily = BodyFont,
+                lineHeight = 17.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
             DividerSoft()
