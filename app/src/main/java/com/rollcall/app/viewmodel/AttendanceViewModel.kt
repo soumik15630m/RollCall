@@ -1214,6 +1214,90 @@ class AttendanceViewModel @Inject constructor(
         repository.importBackup(com.rollcall.app.data.parseBackup(raw, backupJson), attendanceOnly)
     }
 
+    // ---- .stk local backup (full snapshot + preferences, overwriting file in Downloads) ----
+
+    private val stkBackup = com.rollcall.app.data.backup.StkBackupManager(appContext)
+
+    val backupFrequency: StateFlow<String> = userPreferencesRepository.backupFrequency
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "off")
+
+    val lastAutoBackupAt: StateFlow<Long> = userPreferencesRepository.lastAutoBackupAt
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
+
+    fun setBackupFrequency(value: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setBackupFrequency(value)
+            // Turning a schedule on triggers an immediate first backup so there's always a file.
+            if (value != "off") runStkBackup()
+        }
+    }
+
+    /** Builds the full backup payload: all data plus every preference. */
+    private suspend fun buildStkPayload(): String {
+        val snapshot = repository.exportBackup().copy(
+            preferences = userPreferencesRepository.exportPreferences()
+        )
+        return backupJson.encodeToString(snapshot)
+    }
+
+    private suspend fun runStkBackup(): Boolean {
+        val ok = runCatching {
+            val bytes = stkBackup.wrap(buildStkPayload())
+            stkBackup.write(bytes)
+        }.getOrDefault(false)
+        if (ok) userPreferencesRepository.setLastAutoBackupAt(System.currentTimeMillis())
+        return ok
+    }
+
+    fun backupNowStk(onResult: (Boolean) -> Unit) {
+        viewModelScope.launch { onResult(runStkBackup()) }
+    }
+
+    fun restoreFromStk(onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = runCatching {
+                val bytes = stkBackup.read() ?: return@runCatching false
+                val payload = stkBackup.unwrap(bytes) ?: return@runCatching false
+                val snapshot = com.rollcall.app.data.parseBackup(payload, backupJson)
+                repository.importBackup(snapshot, attendanceOnly = false)
+                userPreferencesRepository.importPreferences(snapshot.preferences)
+                true
+            }.getOrDefault(false)
+            onResult(ok)
+        }
+    }
+
+    /** Runs an automatic backup if the chosen frequency has elapsed since the last one. */
+    fun runAutoBackupIfDue() {
+        viewModelScope.launch {
+            val freq = userPreferencesRepository.backupFrequency.first()
+            if (freq == "off") return@launch
+            val intervalMs = when (freq) {
+                "daily" -> 24L * 3600_000
+                "3days" -> 3 * 24L * 3600_000
+                "weekly" -> 7 * 24L * 3600_000
+                else -> return@launch
+            }
+            val last = userPreferencesRepository.lastAutoBackupAt.first()
+            if (System.currentTimeMillis() - last >= intervalMs) runStkBackup()
+        }
+    }
+
+    /** True when a valid .stk backup exists but this install has no data yet (fresh reinstall). */
+    fun checkRestoreOnLaunch(onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val available = runCatching {
+                if (!stkBackup.exists()) return@runCatching false
+                val snapshot = repository.exportBackup()
+                val empty = snapshot.subjects.isEmpty() && snapshot.tasks.isEmpty() &&
+                    snapshot.rituals.isEmpty() && snapshot.attendance.isEmpty() &&
+                    snapshot.focusSessions.isEmpty()
+                empty
+            }.getOrDefault(false)
+            onResult(available)
+        }
+    }
+
     suspend fun importCalendarIcs(raw: String): Int {
         return repository.importCalendarIcs(raw)
     }

@@ -102,6 +102,13 @@ fun RollCallApp() {
 
     var inkRippleSubjectId by remember { mutableStateOf<String?>(null) }
 
+    // On launch: run a due auto-backup, and offer to restore a local .stk if this install is empty.
+    var showRestorePrompt by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        viewModel.runAutoBackupIfDue()
+        viewModel.checkRestoreOnLaunch { available -> if (available) showRestorePrompt = true }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.inkRippleTrigger.collect { subjectId ->
             inkRippleSubjectId = subjectId
@@ -360,6 +367,32 @@ fun RollCallApp() {
                             }
 
                             com.rollcall.app.ui.components.CelebrationHost(viewModel)
+
+                            if (showRestorePrompt) {
+                                val restoreHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+                                val ctx = androidx.compose.ui.platform.LocalContext.current
+                                AlertDialog(
+                                    onDismissRequest = { showRestorePrompt = false },
+                                    title = { Text("Restore your data?") },
+                                    text = { Text("We found a RollCall backup on this device. Restore it to bring back your subjects, attendance, tasks, habits, focus history and settings.") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            SanctuaryHaptics.success(restoreHaptic)
+                                            showRestorePrompt = false
+                                            viewModel.restoreFromStk { ok ->
+                                                android.widget.Toast.makeText(
+                                                    ctx,
+                                                    if (ok) "Backup restored." else "Couldn't read that backup.",
+                                                    android.widget.Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        }) { Text("Restore") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { showRestorePrompt = false }) { Text("Not now") }
+                                    }
+                                )
+                            }
 
                             if (swipePreviewRoute != null) {
                                 SwipePreviewBanner(

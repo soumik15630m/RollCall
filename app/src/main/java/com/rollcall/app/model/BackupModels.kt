@@ -30,5 +30,8 @@ data class BackupSnapshot(
     val ritualMarks: List<BackupRitualMark> = emptyList(),
     val focusSessions: List<FocusSession> = emptyList(),
     val sanctuaryAssets: List<SanctuaryAsset> = emptyList(),
-    val journalEntries: List<JournalEntry> = emptyList()
+    val journalEntries: List<JournalEntry> = emptyList(),
+    // Every app preference (theme, densities, reminders, pomodoro, …) as type-tagged strings,
+    // so a full .stk restore brings back the look and behaviour, not just the data.
+    val preferences: Map<String, String> = emptyMap()
 )

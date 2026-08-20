@@ -154,6 +154,9 @@ fun SettingsSheetContent(
     val taskViewModeName by viewModel.taskViewMode.collectAsState()
     val taskSortModeName by viewModel.taskSortMode.collectAsState()
     val taskDensity by viewModel.taskDensity.collectAsState()
+    val backupFrequency by viewModel.backupFrequency.collectAsState()
+    val lastAutoBackupAt by viewModel.lastAutoBackupAt.collectAsState()
+    var showStkRestoreConfirm by remember { mutableStateOf(false) }
     val routeKey = currentRouteKey(currentRoute)
     var pendingReset by remember { mutableStateOf<ResetScope?>(null) }
     var presented by remember { mutableStateOf(false) }
@@ -331,7 +334,52 @@ fun SettingsSheetContent(
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        DataManagementCard(
+            backupFrequency = backupFrequency,
+            lastAutoBackupAt = lastAutoBackupAt,
+            onSetFrequency = { viewModel.setBackupFrequency(it) },
+            onBackupNow = {
+                viewModel.backupNowStk { ok ->
+                    android.widget.Toast.makeText(
+                        context,
+                        if (ok) "Backed up to Downloads/RollCall." else "Backup failed.",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
+            onRestoreStk = { showStkRestoreConfirm = true },
+            onExportFile = { exportLauncher.launch("rollcall-backup-${todayKey()}.json") },
+            onImportFile = { backupImportLauncher.launch(arrayOf("application/json", "text/*", "*/*")) },
+            onImportCalendar = { calendarImportLauncher.launch(arrayOf("text/calendar", "text/*", "*/*")) },
+            onReset = { pendingReset = it }
+        )
+
         Spacer(modifier = Modifier.height(48.dp))
+    }
+
+    if (showStkRestoreConfirm) {
+        AlertDialog(
+            onDismissRequest = { showStkRestoreConfirm = false },
+            title = { Text("Restore from local backup?") },
+            text = { Text("This replaces everything on this device — subjects, attendance, tasks, habits, focus history and settings — with the contents of your latest .stk backup. This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showStkRestoreConfirm = false
+                    viewModel.restoreFromStk { ok ->
+                        android.widget.Toast.makeText(
+                            context,
+                            if (ok) "Backup restored." else "No valid backup found.",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }) { Text("Restore") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStkRestoreConfirm = false }) { Text("Cancel") }
+            }
+        )
     }
 
     pendingReset?.let { scope ->
@@ -1165,6 +1213,166 @@ private fun SectionTitle(text: String) {
         modifier = Modifier.padding(top = 24.dp, bottom = 10.dp),
         fontWeight = FontWeight.Bold
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DataManagementCard(
+    backupFrequency: String,
+    lastAutoBackupAt: Long,
+    onSetFrequency: (String) -> Unit,
+    onBackupNow: () -> Unit,
+    onRestoreStk: () -> Unit,
+    onExportFile: () -> Unit,
+    onImportFile: () -> Unit,
+    onImportCalendar: () -> Unit,
+    onReset: (ResetScope) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    BentoCard {
+        Text(
+            text = "YOUR DATA",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Automatic local backups, file export/import, and per-section resets.",
+            fontSize = 13.sp,
+            color = colors.inkDim,
+            fontFamily = BodyFont,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
+        )
+
+        // --- Automatic .stk backup ---
+        Text(
+            text = "Local backup frequency",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                "off" to "Off",
+                "daily" to "Daily",
+                "3days" to "Every 3 days",
+                "weekly" to "Weekly"
+            ).forEach { (key, label) ->
+                FilterChip(
+                    selected = backupFrequency == key,
+                    onClick = {
+                        SanctuaryHaptics.tick(haptic)
+                        onSetFrequency(key)
+                    },
+                    label = { Text(label) }
+                )
+            }
+        }
+        val backupAgo = when {
+            lastAutoBackupAt <= 0L -> "No local backup yet."
+            else -> {
+                val days = ((System.currentTimeMillis() - lastAutoBackupAt) / 86_400_000L).toInt()
+                when (days) {
+                    0 -> "Last local backup: today."
+                    else -> "Last local backup: $days day${if (days == 1) "" else "s"} ago."
+                }
+            }
+        }
+        Text(
+            text = "$backupAgo Saved to Downloads/RollCall/rollcall_backup.stk (integrity-hashed, overwritten each time, survives reinstalls).",
+            fontSize = 12.sp,
+            color = colors.inkFaint,
+            fontFamily = BodyFont,
+            lineHeight = 17.sp,
+            modifier = Modifier.padding(top = 10.dp)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = {
+                SanctuaryHaptics.success(haptic)
+                onBackupNow()
+            }) { Text("Back up now") }
+            OutlinedButton(onClick = {
+                SanctuaryHaptics.tick(haptic)
+                onRestoreStk()
+            }) { Text("Restore from backup") }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+        DividerSoft()
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // --- File export / import ---
+        Text(
+            text = "Backup files",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = Sage,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Save or load a portable .json you can move between devices.",
+            fontSize = 12.sp,
+            color = colors.inkFaint,
+            fontFamily = BodyFont,
+            lineHeight = 17.sp,
+            modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                SanctuaryHaptics.tick(haptic)
+                onExportFile()
+            }) { Text("Export to file") }
+            OutlinedButton(onClick = {
+                SanctuaryHaptics.tick(haptic)
+                onImportFile()
+            }) { Text("Import from file") }
+            OutlinedButton(onClick = {
+                SanctuaryHaptics.tick(haptic)
+                onImportCalendar()
+            }) { Text("Import calendar (.ics)") }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+        DividerSoft()
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // --- Resets ---
+        Text(
+            text = "Reset data",
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp,
+            color = colors.warn,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Clear a single section, or everything. Each asks for confirmation first.",
+            fontSize = 12.sp,
+            color = colors.inkFaint,
+            fontFamily = BodyFont,
+            lineHeight = 17.sp,
+            modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                "Attendance" to ResetScope.Attendance,
+                "Tasks" to ResetScope.Tasks,
+                "Habits" to ResetScope.Habits,
+                "Focus" to ResetScope.Focus,
+                "Journal" to ResetScope.Journal,
+                "Everything" to ResetScope.AllContent
+            ).forEach { (label, scope) ->
+                OutlinedButton(onClick = {
+                    SanctuaryHaptics.tick(haptic)
+                    onReset(scope)
+                }) { Text(label) }
+            }
+        }
+    }
 }
 
 @Composable

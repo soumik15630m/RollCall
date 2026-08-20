@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
@@ -257,7 +258,7 @@ fun TasksScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     placeholder = { Text("Search tasks or subjects") },
-                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         AnimatedVisibility(visible = searchQuery.isNotBlank()) {
                             IconButton(onClick = {
@@ -1251,7 +1252,19 @@ private fun TaskDetailSheet(
                 color = colors.inkDim
             )
             Text(
-                text = "Priority ${task.priority} • ${task.estimatedMinutes}m • ${task.recurrenceInterval}",
+                text = buildString {
+                    append(
+                        when (task.priority) {
+                            TaskPriority.HIGH -> "High priority"
+                            TaskPriority.MEDIUM -> "Medium priority"
+                            TaskPriority.LOW -> "Low priority"
+                        }
+                    )
+                    if (task.estimatedMinutes > 0) append(" • ${task.estimatedMinutes}m")
+                    if (task.recurrenceInterval != "none") {
+                        append(" • ${task.recurrenceInterval.replaceFirstChar { it.uppercase() }}")
+                    }
+                },
                 fontSize = 12.sp,
                 color = colors.inkDim
             )

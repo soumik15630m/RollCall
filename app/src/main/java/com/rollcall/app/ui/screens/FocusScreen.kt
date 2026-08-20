@@ -626,7 +626,7 @@ private fun DurationPickerRow(
             }
         }
         Text(
-            text = if (isDark) "Local only" else "Local only",
+            text = "Local only",
             fontSize = 10.sp,
             color = colors.inkFaint,
             modifier = Modifier.padding(top = 8.dp)

@@ -4,12 +4,16 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.decodeFromString
@@ -62,6 +66,8 @@ class UserPreferencesRepository(private val context: Context) {
         val POMODORO_LONG_BREAK_MINUTES = intPreferencesKey("pomodoro_long_break_minutes")
         val POMODORO_CYCLES = intPreferencesKey("pomodoro_cycles")
         val FOCUS_STRICT_MODE = booleanPreferencesKey("focus_strict_mode")
+        val BACKUP_FREQUENCY = androidx.datastore.preferences.core.stringPreferencesKey("backup_frequency")
+        val LAST_AUTO_BACKUP_AT = longPreferencesKey("last_auto_backup_at")
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -230,6 +236,8 @@ class UserPreferencesRepository(private val context: Context) {
     val pomodoroLongBreakMinutes: Flow<Int> = prefs.map { it[PreferencesKeys.POMODORO_LONG_BREAK_MINUTES] ?: 15 }
     val pomodoroCycles: Flow<Int> = prefs.map { it[PreferencesKeys.POMODORO_CYCLES] ?: 4 }
     val focusStrictMode: Flow<Boolean> = prefs.map { it[PreferencesKeys.FOCUS_STRICT_MODE] ?: false }
+    val backupFrequency: Flow<String> = prefs.map { it[PreferencesKeys.BACKUP_FREQUENCY] ?: "off" }
+    val lastAutoBackupAt: Flow<Long> = prefs.map { it[PreferencesKeys.LAST_AUTO_BACKUP_AT] ?: 0L }
 
     suspend fun setOnboardingShown() {
         context.dataStore.edit { preferences ->
@@ -450,6 +458,50 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setFocusStrictMode(enabled: Boolean) {
         context.dataStore.edit { it[PreferencesKeys.FOCUS_STRICT_MODE] = enabled }
+    }
+
+    suspend fun setBackupFrequency(value: String) {
+        context.dataStore.edit { it[PreferencesKeys.BACKUP_FREQUENCY] = value }
+    }
+
+    suspend fun setLastAutoBackupAt(timestamp: Long) {
+        context.dataStore.edit { it[PreferencesKeys.LAST_AUTO_BACKUP_AT] = timestamp }
+    }
+
+    /**
+     * Snapshot of every stored preference as type-tagged strings ("b:"/"i:"/"f:"/"l:"/"s:"),
+     * so a full backup can restore the exact look & behaviour on a new install.
+     */
+    suspend fun exportPreferences(): Map<String, String> {
+        val snapshot = context.dataStore.data.first()
+        return snapshot.asMap().mapNotNull { (key, value) ->
+            val encoded = when (value) {
+                is Boolean -> "b:$value"
+                is Int -> "i:$value"
+                is Float -> "f:$value"
+                is Long -> "l:$value"
+                is String -> "s:$value"
+                else -> return@mapNotNull null
+            }
+            key.name to encoded
+        }.toMap()
+    }
+
+    suspend fun importPreferences(values: Map<String, String>) {
+        if (values.isEmpty()) return
+        context.dataStore.edit { prefs ->
+            values.forEach { (name, encoded) ->
+                val type = encoded.substringBefore(':', "")
+                val raw = encoded.substringAfter(':', "")
+                when (type) {
+                    "b" -> prefs[booleanPreferencesKey(name)] = raw.toBoolean()
+                    "i" -> raw.toIntOrNull()?.let { prefs[intPreferencesKey(name)] = it }
+                    "f" -> raw.toFloatOrNull()?.let { prefs[floatPreferencesKey(name)] = it }
+                    "l" -> raw.toLongOrNull()?.let { prefs[longPreferencesKey(name)] = it }
+                    "s" -> prefs[stringPreferencesKey(name)] = raw
+                }
+            }
+        }
     }
 
     suspend fun saveFocusPresets(presets: List<com.rollcall.app.model.FocusPreset>) {
