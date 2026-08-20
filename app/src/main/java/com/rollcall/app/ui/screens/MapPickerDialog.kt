@@ -32,7 +32,9 @@ import org.osmdroid.views.overlay.Polygon
 fun MapPickerDialog(
     initialLat: Double?,
     initialLng: Double?,
+    existing: com.rollcall.app.model.AttendanceLocation? = null,
     onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null,
     onSave: (name: String, lat: Double, lng: Double, radiusMeters: Float) -> Unit
 ) {
     val context = LocalContext.current
@@ -40,12 +42,14 @@ fun MapPickerDialog(
         Configuration.getInstance().userAgentValue = context.packageName
     }
 
-    val hasInitial = initialLat != null && initialLng != null
-    var point by remember {
-        mutableStateOf(if (hasInitial) GeoPoint(initialLat!!, initialLng!!) else null)
+    val startPoint = when {
+        existing != null -> GeoPoint(existing.latitude, existing.longitude)
+        initialLat != null && initialLng != null -> GeoPoint(initialLat, initialLng)
+        else -> null
     }
-    var name by remember { mutableStateOf("") }
-    var radius by remember { mutableStateOf(120f) }
+    var point by remember { mutableStateOf(startPoint) }
+    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var radius by remember { mutableStateOf(existing?.radiusMeters ?: 120f) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
@@ -55,7 +59,10 @@ fun MapPickerDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Pick class location", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.ink, fontFamily = BodyFont)
+                    Text(
+                        if (existing != null) "Edit class location" else "Pick class location",
+                        fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.ink, fontFamily = BodyFont
+                    )
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                 }
 
@@ -137,11 +144,19 @@ fun MapPickerDialog(
                         valueRange = 50f..500f,
                         steps = 17
                     )
-                    Button(
-                        onClick = { point?.let { onSave(name.trim(), it.latitude, it.longitude, radius) } },
-                        enabled = point != null,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (point == null) "Tap the map first" else "Save this place") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (existing != null && onDelete != null) {
+                            OutlinedButton(
+                                onClick = onDelete,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Delete") }
+                        }
+                        Button(
+                            onClick = { point?.let { onSave(name.trim(), it.latitude, it.longitude, radius) } },
+                            enabled = point != null,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(if (point == null) "Tap the map first" else "Save") }
+                    }
                 }
             }
         }

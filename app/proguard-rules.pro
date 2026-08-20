@@ -20,3 +20,9 @@
 # Room, Hilt, Glance, and Navigation ship their own consumer R8 rules, so no manual keeps
 # are needed for them. Manifest-declared components (Activity, widgets, services, receivers)
 # are kept automatically by AGP.
+
+# ---- osmdroid (map picker) ----
+# Keep osmdroid classes/resources; its tile provider and default marker icon are resolved at
+# runtime, so resource shrinking must not drop them.
+-keep class org.osmdroid.** { *; }
+-dontwarn org.osmdroid.**

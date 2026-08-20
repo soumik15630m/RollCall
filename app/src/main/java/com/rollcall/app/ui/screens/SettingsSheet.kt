@@ -169,6 +169,7 @@ fun SettingsSheetContent(
     val locationPerSubject by viewModel.locationPerSubject.collectAsState()
     var showMapPicker by remember { mutableStateOf(false) }
     var mapCenter by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var editingOnMap by remember { mutableStateOf<com.rollcall.app.model.AttendanceLocation?>(null) }
 
     fun hasFineLocation(): Boolean =
         androidx.core.content.ContextCompat.checkSelfPermission(
@@ -373,6 +374,7 @@ fun SettingsSheetContent(
                 onTogglePerSubject = { viewModel.setLocationPerSubject(it) },
                 onSetGrace = { viewModel.setAttendanceGraceMinutes(it) },
                 onUpdateLocation = { viewModel.updateAttendanceLocation(it) },
+                onEditOnMap = { editingOnMap = it },
                 onPickOnMap = {
                     if (hasFineLocation()) {
                         viewModel.fetchCurrentLatLng { lat, lng ->
@@ -494,6 +496,27 @@ fun SettingsSheetContent(
                 viewModel.addPickedLocation(name, lat, lng, radius)
                 showMapPicker = false
                 android.widget.Toast.makeText(context, "Saved this place.", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+
+    editingOnMap?.let { loc ->
+        MapPickerDialog(
+            initialLat = loc.latitude,
+            initialLng = loc.longitude,
+            existing = loc,
+            onDismiss = { editingOnMap = null },
+            onDelete = {
+                viewModel.removeAttendanceLocation(loc.id)
+                editingOnMap = null
+                android.widget.Toast.makeText(context, "Place deleted.", android.widget.Toast.LENGTH_SHORT).show()
+            },
+            onSave = { name, lat, lng, radius ->
+                viewModel.updateAttendanceLocation(
+                    loc.copy(name = name.ifBlank { loc.name }, latitude = lat, longitude = lng, radiusMeters = radius)
+                )
+                editingOnMap = null
+                android.widget.Toast.makeText(context, "Place updated.", android.widget.Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -1382,6 +1405,7 @@ private fun LocationAutoMarkCard(
     onTogglePerSubject: (Boolean) -> Unit,
     onSetGrace: (Int) -> Unit,
     onUpdateLocation: (com.rollcall.app.model.AttendanceLocation) -> Unit,
+    onEditOnMap: (com.rollcall.app.model.AttendanceLocation) -> Unit,
     onPickOnMap: () -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
     onToggleBackground: (Boolean) -> Unit,
@@ -1434,6 +1458,10 @@ private fun LocationAutoMarkCard(
                                     fontSize = 11.sp, color = colors.inkFaint, fontFamily = MonoFont
                                 )
                             }
+                            TextButton(onClick = {
+                                SanctuaryHaptics.tick(haptic)
+                                onEditOnMap(loc)
+                            }) { Text("Map") }
                             TextButton(onClick = {
                                 SanctuaryHaptics.tick(haptic)
                                 renaming = loc
