@@ -5,8 +5,13 @@ import android.os.Build
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.pm.PackageManager
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -211,143 +216,111 @@ fun SettingsSheetContent(
             fontWeight = FontWeight.Medium
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "Grouped so you can jump straight to what you need.",
+            fontSize = 13.sp,
+            color = colors.inkFaint,
+            fontFamily = BodyFont,
+            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
+        )
 
-        BentoCard {
-            com.rollcall.app.ui.components.ThemeSettingsSection(viewModel = viewModel)
-        }
+        // Track which categories are open. "This screen" starts open since it's the most contextual.
+        var openThisScreen by rememberSaveable { mutableStateOf(true) }
+        var openAppearance by rememberSaveable { mutableStateOf(false) }
+        var openData by rememberSaveable { mutableStateOf(false) }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        BentoCard {
-            Text(
-                text = "CURRENT SESSION",
-                fontSize = 11.sp,
-                letterSpacing = 1.5.sp,
-                color = Sage,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = currentRouteLabel(currentRoute),
-                fontFamily = DisplayFont,
-                fontSize = 22.sp,
-                color = colors.ink,
-                fontWeight = FontWeight.Medium
-            )
-            Text(
-                text = currentRouteDescription(currentRoute),
-                fontSize = 13.sp,
-                color = colors.inkDim,
-                fontFamily = BodyFont,
-                lineHeight = 18.sp,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        val hasSessionControls = routeKey in setOf("home", "today", "tasks", "focus", "rituals", "calendar", "sanctuary")
+        if (hasSessionControls) {
+            SettingsCategory(
+                title = "This screen · ${currentRouteLabel(currentRoute)}",
+                subtitle = currentRouteDescription(currentRoute),
+                expanded = openThisScreen,
+                onToggle = { openThisScreen = !openThisScreen }
             ) {
-                currentRouteHighlights(currentRoute).forEach { highlight ->
-                    AssistChip(
-                        onClick = {},
-                        enabled = false,
-                        label = { Text(highlight, fontSize = 11.sp) },
-                        colors = AssistChipDefaults.assistChipColors(
-                            disabledContainerColor = colors.surfaceMuted,
-                            disabledLabelColor = colors.ink
-                        )
+                when (routeKey) {
+                    "home" -> HomeSessionCard(
+                        isDark = isDark,
+                        compactMode = homeCompactMode,
+                        summaryOrder = homeSummaryOrder,
+                        defaultOpeningScreen = defaultOpeningScreen,
+                        onToggleCompactMode = viewModel::setHomeCompactMode,
+                        onChangeSummaryOrder = viewModel::setHomeSummaryOrder,
+                        onChangeDefaultOpeningScreen = viewModel::setDefaultOpeningScreen
+                    )
+                    "today" -> TodaySessionCard(
+                        isDark = isDark,
+                        state = state,
+                        onUpdateTarget = viewModel::updateTarget,
+                        onUpdateSemStart = viewModel::updateSemStart,
+                        onUpdateSemEnd = viewModel::updateSemEnd,
+                        onToggleWeeklyOff = viewModel::setWeeklyOff,
+                        onAddHolidayRange = viewModel::addHolidayRange,
+                        onRemoveHoliday = viewModel::removeHoliday
+                    )
+                    "tasks" -> TaskSessionCard(
+                        isDark = isDark,
+                        currentViewMode = taskViewModeName,
+                        currentSortMode = taskSortModeName,
+                        currentDensity = taskDensity,
+                        onChangeViewMode = viewModel::setTaskViewMode,
+                        onChangeSortMode = viewModel::setTaskSortMode,
+                        onChangeDensity = viewModel::setTaskDensity
+                    )
+                    "focus" -> FocusSessionCard(
+                        isDark = isDark,
+                        focusAmbience = focusAmbience,
+                        focusDurationMinutes = focusDurationMinutes,
+                        focusPresets = focusPresets,
+                        showAssets = focusShowAssets,
+                        onSetAmbience = viewModel::setFocusAmbience,
+                        onSetDuration = viewModel::setFocusDuration,
+                        onToggleShowAssets = viewModel::setFocusShowAssets
+                    )
+                    "rituals" -> RitualsSessionCard(
+                        isDark = isDark,
+                        showCompleted = ritualsShowCompleted,
+                        density = ritualsDensity,
+                        onToggleShowCompleted = viewModel::setRitualsShowCompleted,
+                        onChangeDensity = viewModel::setRitualsDensity
+                    )
+                    "calendar" -> CalendarSessionCard(
+                        isDark = isDark,
+                        compactLegend = calendarCompactLegend,
+                        compactMonth = calendarCompactMonth,
+                        onToggleCompactLegend = viewModel::setCalendarCompactLegend,
+                        onToggleCompactMonth = viewModel::setCalendarCompactMonth
+                    )
+                    "sanctuary" -> SanctuarySessionCard(
+                        isDark = isDark,
+                        compactLogs = sanctuaryCompactLogs,
+                        sectionOrder = sanctuarySectionOrder,
+                        onToggleCompactLogs = viewModel::setSanctuaryCompactLogs,
+                        onChangeSectionOrder = viewModel::setSanctuarySectionOrder
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        when (routeKey) {
-            "home" -> HomeSessionCard(
-                isDark = isDark,
-                compactMode = homeCompactMode,
-                summaryOrder = homeSummaryOrder,
-                defaultOpeningScreen = defaultOpeningScreen,
-                onToggleCompactMode = viewModel::setHomeCompactMode,
-                onChangeSummaryOrder = viewModel::setHomeSummaryOrder,
-                onChangeDefaultOpeningScreen = viewModel::setDefaultOpeningScreen
-            )
-            "today" -> TodaySessionCard(
-                isDark = isDark,
-                state = state,
-                onUpdateTarget = viewModel::updateTarget,
-                onUpdateSemStart = viewModel::updateSemStart,
-                onUpdateSemEnd = viewModel::updateSemEnd,
-                onToggleWeeklyOff = viewModel::setWeeklyOff,
-                onAddHolidayRange = viewModel::addHolidayRange,
-                onRemoveHoliday = viewModel::removeHoliday
-            )
-            "tasks" -> TaskSessionCard(
-                isDark = isDark,
-                currentViewMode = taskViewModeName,
-                currentSortMode = taskSortModeName,
-                currentDensity = taskDensity,
-                onChangeViewMode = viewModel::setTaskViewMode,
-                onChangeSortMode = viewModel::setTaskSortMode,
-                onChangeDensity = viewModel::setTaskDensity
-            )
-            "focus" -> FocusSessionCard(
-                isDark = isDark,
-                focusAmbience = focusAmbience,
-                focusDurationMinutes = focusDurationMinutes,
-                focusPresets = focusPresets,
-                showAssets = focusShowAssets,
-                onSetAmbience = viewModel::setFocusAmbience,
-                onSetDuration = viewModel::setFocusDuration,
-                onToggleShowAssets = viewModel::setFocusShowAssets
-            )
-            "rituals" -> RitualsSessionCard(
-                isDark = isDark,
-                showCompleted = ritualsShowCompleted,
-                density = ritualsDensity,
-                onToggleShowCompleted = viewModel::setRitualsShowCompleted,
-                onChangeDensity = viewModel::setRitualsDensity
-            )
-            "calendar" -> CalendarSessionCard(
-                isDark = isDark,
-                compactLegend = calendarCompactLegend,
-                compactMonth = calendarCompactMonth,
-                onToggleCompactLegend = viewModel::setCalendarCompactLegend,
-                onToggleCompactMonth = viewModel::setCalendarCompactMonth
-            )
-            "sanctuary" -> SanctuarySessionCard(
-                isDark = isDark,
-                compactLogs = sanctuaryCompactLogs,
-                sectionOrder = sanctuarySectionOrder,
-                onToggleCompactLogs = viewModel::setSanctuaryCompactLogs,
-                onChangeSectionOrder = viewModel::setSanctuarySectionOrder
-            )
-            else -> BentoCard {
-                Text(
-                    text = "No extra session controls yet",
-                    fontSize = 11.sp,
-                    letterSpacing = 1.5.sp,
-                    color = Sage,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "This session is kept intentionally lean for now. The controls that matter live directly in the screen itself.",
-                    fontSize = 13.sp,
-                    color = colors.inkDim,
-                    fontFamily = BodyFont,
-                    lineHeight = 18.sp,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
+        SettingsCategory(
+            title = "Appearance & feel",
+            subtitle = "Theme, fonts, layout, focus goal, haptics, quiet hours",
+            expanded = openAppearance,
+            onToggle = { openAppearance = !openAppearance }
+        ) {
+            BentoCard {
+                com.rollcall.app.ui.components.ThemeSettingsSection(viewModel = viewModel)
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+
+        SettingsCategory(
+            title = "Data & backup",
+            subtitle = "Local .stk backups, encryption, file export/import, resets",
+            expanded = openData,
+            onToggle = { openData = !openData }
+        ) {
         DataManagementCard(
             backupFrequency = backupFrequency,
             lastAutoBackupAt = lastAutoBackupAt,
@@ -382,6 +355,7 @@ fun SettingsSheetContent(
             onImportCalendar = { calendarImportLauncher.launch(arrayOf("text/calendar", "text/*", "*/*")) },
             onReset = { pendingReset = it }
         )
+        }
 
         Spacer(modifier = Modifier.height(48.dp))
     }
@@ -1273,6 +1247,52 @@ private fun SectionTitle(text: String) {
         modifier = Modifier.padding(top = 24.dp, bottom = 10.dp),
         fontWeight = FontWeight.Bold
     )
+}
+
+@Composable
+private fun SettingsCategory(
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.surfaceMuted)
+                .clickable {
+                    SanctuaryHaptics.tick(haptic)
+                    onToggle()
+                }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, fontSize = 15.sp, color = colors.ink, fontWeight = FontWeight.Bold, fontFamily = BodyFont)
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        subtitle,
+                        fontSize = 12.sp,
+                        color = colors.inkFaint,
+                        lineHeight = 16.sp,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = if (expanded) "Collapse" else "Expand",
+                tint = colors.inkDim
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            Column(modifier = Modifier.padding(top = 10.dp)) { content() }
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
