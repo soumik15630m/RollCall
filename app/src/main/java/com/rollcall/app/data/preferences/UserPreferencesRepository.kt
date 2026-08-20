@@ -68,6 +68,8 @@ class UserPreferencesRepository(private val context: Context) {
         val FOCUS_STRICT_MODE = booleanPreferencesKey("focus_strict_mode")
         val BACKUP_FREQUENCY = androidx.datastore.preferences.core.stringPreferencesKey("backup_frequency")
         val LAST_AUTO_BACKUP_AT = longPreferencesKey("last_auto_backup_at")
+        // Keystore-sealed backup passphrase (base64). Blank = backups are unencrypted.
+        val BACKUP_PASSPHRASE_ENC = androidx.datastore.preferences.core.stringPreferencesKey("backup_passphrase_enc")
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -238,6 +240,7 @@ class UserPreferencesRepository(private val context: Context) {
     val focusStrictMode: Flow<Boolean> = prefs.map { it[PreferencesKeys.FOCUS_STRICT_MODE] ?: false }
     val backupFrequency: Flow<String> = prefs.map { it[PreferencesKeys.BACKUP_FREQUENCY] ?: "off" }
     val lastAutoBackupAt: Flow<Long> = prefs.map { it[PreferencesKeys.LAST_AUTO_BACKUP_AT] ?: 0L }
+    val backupPassphraseEnc: Flow<String> = prefs.map { it[PreferencesKeys.BACKUP_PASSPHRASE_ENC] ?: "" }
 
     suspend fun setOnboardingShown() {
         context.dataStore.edit { preferences ->
@@ -466,6 +469,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setLastAutoBackupAt(timestamp: Long) {
         context.dataStore.edit { it[PreferencesKeys.LAST_AUTO_BACKUP_AT] = timestamp }
+    }
+
+    suspend fun setBackupPassphraseEnc(sealed: String) {
+        context.dataStore.edit { it[PreferencesKeys.BACKUP_PASSPHRASE_ENC] = sealed }
     }
 
     /**

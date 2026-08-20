@@ -26,29 +26,65 @@ import java.security.MessageDigest
  */
 class StkBackupManager(private val context: Context) {
 
-    fun wrap(payloadJson: String): ByteArray {
-        val payloadB64 = Base64.encodeToString(payloadJson.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-        val hash = sha256Hex(payloadB64 + SALT)
-        val envelope = JSONObject()
-            .put("magic", MAGIC)
-            .put("version", FORMAT_VERSION)
-            .put("hash", hash)
-            .put("payload", payloadB64)
+    /**
+     * Builds a `.stk` envelope. When [passphrase] is non-blank the payload is AES-256-GCM encrypted
+     * (PBKDF2 key), otherwise it falls back to the integrity-hashed plaintext form.
+     */
+    fun wrap(payloadJson: String, passphrase: String? = null): ByteArray {
+        val envelope = JSONObject().put("magic", MAGIC).put("version", FORMAT_VERSION)
+        if (!passphrase.isNullOrBlank()) {
+            val salt = BackupCrypto.randomBytes(16)
+            val (iv, ct) = BackupCrypto.encryptWithPassphrase(payloadJson.toByteArray(Charsets.UTF_8), passphrase, salt)
+            envelope.put("enc", true)
+                .put("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+                .put("iv", Base64.encodeToString(iv, Base64.NO_WRAP))
+                .put("ct", Base64.encodeToString(ct, Base64.NO_WRAP))
+        } else {
+            val payloadB64 = Base64.encodeToString(payloadJson.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            envelope.put("enc", false)
+                .put("hash", sha256Hex(payloadB64 + SALT))
+                .put("payload", payloadB64)
+        }
         return envelope.toString().toByteArray(Charsets.UTF_8)
     }
 
-    /** Returns the decoded backup JSON, or null if the file is not a valid/untampered `.stk`. */
-    fun unwrap(bytes: ByteArray): String? {
+    /** True if the given `.stk` bytes are passphrase-encrypted. */
+    fun isEncrypted(bytes: ByteArray): Boolean = runCatching {
+        JSONObject(String(bytes, Charsets.UTF_8)).optBoolean("enc", false)
+    }.getOrDefault(false)
+
+    /**
+     * Returns the decoded backup JSON, or null if the file is invalid, tampered, or (for encrypted
+     * files) the [passphrase] is missing/wrong.
+     */
+    fun unwrap(bytes: ByteArray, passphrase: String? = null): String? {
         return runCatching {
             val envelope = JSONObject(String(bytes, Charsets.UTF_8))
             if (envelope.optString("magic") != MAGIC) return null
-            val payloadB64 = envelope.optString("payload")
-            val expected = envelope.optString("hash")
-            if (payloadB64.isBlank() || expected.isBlank()) return null
-            if (sha256Hex(payloadB64 + SALT) != expected) return null // tampered / corrupt
-            String(Base64.decode(payloadB64, Base64.NO_WRAP), Charsets.UTF_8)
+            if (envelope.optBoolean("enc", false)) {
+                if (passphrase.isNullOrBlank()) return null
+                val salt = Base64.decode(envelope.optString("salt"), Base64.NO_WRAP)
+                val iv = Base64.decode(envelope.optString("iv"), Base64.NO_WRAP)
+                val ct = Base64.decode(envelope.optString("ct"), Base64.NO_WRAP)
+                val plain = BackupCrypto.decryptWithPassphrase(ct, passphrase, salt, iv) ?: return null
+                String(plain, Charsets.UTF_8)
+            } else {
+                val payloadB64 = envelope.optString("payload")
+                val expected = envelope.optString("hash")
+                if (payloadB64.isBlank() || expected.isBlank()) return null
+                if (sha256Hex(payloadB64 + SALT) != expected) return null // tampered / corrupt
+                String(Base64.decode(payloadB64, Base64.NO_WRAP), Charsets.UTF_8)
+            }
         }.getOrNull()
     }
+
+    /** Reads the stored backup and reports whether it exists and whether it's encrypted. */
+    fun inspect(): BackupInfo? {
+        val bytes = read() ?: return null
+        return BackupInfo(encrypted = isEncrypted(bytes))
+    }
+
+    data class BackupInfo(val encrypted: Boolean)
 
     fun write(bytes: ByteArray): Boolean = runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) writeViaMediaStore(bytes)

@@ -1224,12 +1224,40 @@ class AttendanceViewModel @Inject constructor(
     val lastAutoBackupAt: StateFlow<Long> = userPreferencesRepository.lastAutoBackupAt
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
 
+    /** Whether backups are passphrase-encrypted (a passphrase has been set on this device). */
+    val backupEncrypted: StateFlow<Boolean> = userPreferencesRepository.backupPassphraseEnc
+        .map { it.isNotBlank() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
     fun setBackupFrequency(value: String) {
         viewModelScope.launch {
             userPreferencesRepository.setBackupFrequency(value)
             // Turning a schedule on triggers an immediate first backup so there's always a file.
             if (value != "off") runStkBackup()
         }
+    }
+
+    /** Sets (or with a blank value, clears) the passphrase used to encrypt backups. */
+    fun setBackupPassphrase(passphrase: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val trimmed = passphrase.trim()
+            if (trimmed.isBlank()) {
+                userPreferencesRepository.setBackupPassphraseEnc("")
+                onResult(true)
+                return@launch
+            }
+            val sealed = com.rollcall.app.data.backup.BackupCrypto.sealPassphrase(trimmed)
+            if (sealed == null) { onResult(false); return@launch }
+            userPreferencesRepository.setBackupPassphraseEnc(sealed)
+            // Re-write the current backup so it's immediately protected.
+            if (userPreferencesRepository.backupFrequency.first() != "off") runStkBackup()
+            onResult(true)
+        }
+    }
+
+    private suspend fun storedPassphrase(): String? {
+        val sealed = userPreferencesRepository.backupPassphraseEnc.first()
+        return if (sealed.isBlank()) null else com.rollcall.app.data.backup.BackupCrypto.openPassphrase(sealed)
     }
 
     /** Builds the full backup payload: all data plus every preference. */
@@ -1242,7 +1270,7 @@ class AttendanceViewModel @Inject constructor(
 
     private suspend fun runStkBackup(): Boolean {
         val ok = runCatching {
-            val bytes = stkBackup.wrap(buildStkPayload())
+            val bytes = stkBackup.wrap(buildStkPayload(), storedPassphrase())
             stkBackup.write(bytes)
         }.getOrDefault(false)
         if (ok) userPreferencesRepository.setLastAutoBackupAt(System.currentTimeMillis())
@@ -1253,17 +1281,30 @@ class AttendanceViewModel @Inject constructor(
         viewModelScope.launch { onResult(runStkBackup()) }
     }
 
-    fun restoreFromStk(onResult: (Boolean) -> Unit) {
+    /** Outcome of a restore attempt. NEEDS_PASSPHRASE means the file is encrypted and the UI must ask. */
+    enum class RestoreResult { SUCCESS, FAILED, NEEDS_PASSPHRASE }
+
+    /**
+     * Restores the local .stk. Pass [passphrase] to decrypt an encrypted backup; when null, a stored
+     * passphrase (if any) is tried first. Returns NEEDS_PASSPHRASE when the file is encrypted and no
+     * working passphrase was available.
+     */
+    fun restoreFromStk(passphrase: String? = null, onResult: (RestoreResult) -> Unit) {
         viewModelScope.launch {
-            val ok = runCatching {
-                val bytes = stkBackup.read() ?: return@runCatching false
-                val payload = stkBackup.unwrap(bytes) ?: return@runCatching false
+            val result = runCatching {
+                val bytes = stkBackup.read() ?: return@runCatching RestoreResult.FAILED
+                val effective = passphrase ?: if (stkBackup.isEncrypted(bytes)) storedPassphrase() else null
+                if (stkBackup.isEncrypted(bytes) && effective.isNullOrBlank()) {
+                    return@runCatching RestoreResult.NEEDS_PASSPHRASE
+                }
+                val payload = stkBackup.unwrap(bytes, effective)
+                    ?: return@runCatching if (stkBackup.isEncrypted(bytes)) RestoreResult.NEEDS_PASSPHRASE else RestoreResult.FAILED
                 val snapshot = com.rollcall.app.data.parseBackup(payload, backupJson)
                 repository.importBackup(snapshot, attendanceOnly = false)
                 userPreferencesRepository.importPreferences(snapshot.preferences)
-                true
-            }.getOrDefault(false)
-            onResult(ok)
+                RestoreResult.SUCCESS
+            }.getOrDefault(RestoreResult.FAILED)
+            onResult(result)
         }
     }
 

@@ -156,8 +156,20 @@ fun SettingsSheetContent(
     val taskDensity by viewModel.taskDensity.collectAsState()
     val backupFrequency by viewModel.backupFrequency.collectAsState()
     val lastAutoBackupAt by viewModel.lastAutoBackupAt.collectAsState()
+    val backupEncrypted by viewModel.backupEncrypted.collectAsState()
     var showStkRestoreConfirm by remember { mutableStateOf(false) }
+    var restorePassphrasePrompt by remember { mutableStateOf(false) }
     val routeKey = currentRouteKey(currentRoute)
+
+    fun handleRestoreResult(result: AttendanceViewModel.RestoreResult) {
+        when (result) {
+            AttendanceViewModel.RestoreResult.SUCCESS ->
+                android.widget.Toast.makeText(context, "Backup restored.", android.widget.Toast.LENGTH_SHORT).show()
+            AttendanceViewModel.RestoreResult.NEEDS_PASSPHRASE -> restorePassphrasePrompt = true
+            AttendanceViewModel.RestoreResult.FAILED ->
+                android.widget.Toast.makeText(context, "No valid backup found.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     var pendingReset by remember { mutableStateOf<ResetScope?>(null) }
     var presented by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { presented = true }
@@ -339,7 +351,22 @@ fun SettingsSheetContent(
         DataManagementCard(
             backupFrequency = backupFrequency,
             lastAutoBackupAt = lastAutoBackupAt,
+            encrypted = backupEncrypted,
             onSetFrequency = { viewModel.setBackupFrequency(it) },
+            onSetPassphrase = { pass ->
+                viewModel.setBackupPassphrase(pass) { ok ->
+                    android.widget.Toast.makeText(
+                        context,
+                        if (ok) "Backups are now encrypted." else "Couldn't set passphrase.",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
+            onRemovePassphrase = {
+                viewModel.setBackupPassphrase("") {
+                    android.widget.Toast.makeText(context, "Encryption removed.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            },
             onBackupNow = {
                 viewModel.backupNowStk { ok ->
                     android.widget.Toast.makeText(
@@ -367,17 +394,50 @@ fun SettingsSheetContent(
             confirmButton = {
                 TextButton(onClick = {
                     showStkRestoreConfirm = false
-                    viewModel.restoreFromStk { ok ->
-                        android.widget.Toast.makeText(
-                            context,
-                            if (ok) "Backup restored." else "No valid backup found.",
-                            android.widget.Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                    viewModel.restoreFromStk(null) { handleRestoreResult(it) }
                 }) { Text("Restore") }
             },
             dismissButton = {
                 TextButton(onClick = { showStkRestoreConfirm = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (restorePassphrasePrompt) {
+        var pass by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { restorePassphrasePrompt = false },
+            title = { Text("Enter backup passphrase") },
+            text = {
+                Column {
+                    Text("This backup is encrypted. Enter the passphrase you set to restore it.")
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = pass,
+                        onValueChange = { pass = it },
+                        singleLine = true,
+                        label = { Text("Passphrase") },
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        restorePassphrasePrompt = false
+                        viewModel.restoreFromStk(pass) { result ->
+                            if (result == AttendanceViewModel.RestoreResult.NEEDS_PASSPHRASE) {
+                                android.widget.Toast.makeText(context, "Wrong passphrase.", android.widget.Toast.LENGTH_SHORT).show()
+                            } else handleRestoreResult(result)
+                        }
+                    },
+                    enabled = pass.isNotBlank()
+                ) { Text("Restore") }
+            },
+            dismissButton = {
+                TextButton(onClick = { restorePassphrasePrompt = false }) { Text("Cancel") }
             }
         )
     }
@@ -1220,7 +1280,10 @@ private fun SectionTitle(text: String) {
 private fun DataManagementCard(
     backupFrequency: String,
     lastAutoBackupAt: Long,
+    encrypted: Boolean,
     onSetFrequency: (String) -> Unit,
+    onSetPassphrase: (String) -> Unit,
+    onRemovePassphrase: () -> Unit,
     onBackupNow: () -> Unit,
     onRestoreStk: () -> Unit,
     onExportFile: () -> Unit,
@@ -1229,6 +1292,8 @@ private fun DataManagementCard(
     onReset: (ResetScope) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    var passphraseInput by remember { mutableStateOf("") }
+    var showPassphraseField by remember { mutableStateOf(false) }
     BentoCard {
         Text(
             text = "YOUR DATA",
@@ -1300,6 +1365,60 @@ private fun DataManagementCard(
                 SanctuaryHaptics.tick(haptic)
                 onRestoreStk()
             }) { Text("Restore from backup") }
+        }
+
+        // --- Encryption (passphrase + AES-256-GCM) ---
+        Spacer(modifier = Modifier.height(16.dp))
+        SettingRow("Encrypt backups") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (encrypted) "On" else "Off",
+                    fontSize = 13.sp,
+                    color = if (encrypted) Sage else colors.inkFaint,
+                    fontFamily = MonoFont,
+                    modifier = Modifier.padding(end = 10.dp)
+                )
+                TextButton(onClick = {
+                    SanctuaryHaptics.tick(haptic)
+                    if (encrypted) onRemovePassphrase() else showPassphraseField = !showPassphraseField
+                }) { Text(if (encrypted) "Remove" else "Set passphrase") }
+            }
+        }
+        if (encrypted) {
+            Text(
+                text = "Backups are locked with AES-256. You'll need this passphrase to restore on a new device — it can't be recovered.",
+                fontSize = 12.sp,
+                color = colors.inkFaint,
+                fontFamily = BodyFont,
+                lineHeight = 17.sp
+            )
+        }
+        if (!encrypted && showPassphraseField) {
+            OutlinedTextField(
+                value = passphraseInput,
+                onValueChange = { passphraseInput = it },
+                singleLine = true,
+                label = { Text("Choose a passphrase") },
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+            )
+            Text(
+                text = "Keep it safe — there's no way to recover an encrypted backup without it.",
+                fontSize = 11.sp,
+                color = colors.warn,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            FilledTonalButton(
+                onClick = {
+                    SanctuaryHaptics.success(haptic)
+                    onSetPassphrase(passphraseInput)
+                    passphraseInput = ""
+                    showPassphraseField = false
+                },
+                enabled = passphraseInput.trim().length >= 4
+            ) { Text("Enable encryption") }
         }
 
         Spacer(modifier = Modifier.height(18.dp))

@@ -104,6 +104,7 @@ fun RollCallApp() {
 
     // On launch: run a due auto-backup, and offer to restore a local .stk if this install is empty.
     var showRestorePrompt by remember { mutableStateOf(false) }
+    var restorePassphrasePrompt by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         viewModel.runAutoBackupIfDue()
         viewModel.checkRestoreOnLaunch { available -> if (available) showRestorePrompt = true }
@@ -371,6 +372,23 @@ fun RollCallApp() {
                             if (showRestorePrompt) {
                                 val restoreHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
                                 val ctx = androidx.compose.ui.platform.LocalContext.current
+                                fun onResult(result: AttendanceViewModel.RestoreResult) {
+                                    when (result) {
+                                        AttendanceViewModel.RestoreResult.SUCCESS -> {
+                                            showRestorePrompt = false
+                                            restorePassphrasePrompt = false
+                                            android.widget.Toast.makeText(ctx, "Backup restored.", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                        AttendanceViewModel.RestoreResult.NEEDS_PASSPHRASE -> {
+                                            showRestorePrompt = false
+                                            restorePassphrasePrompt = true
+                                        }
+                                        AttendanceViewModel.RestoreResult.FAILED -> {
+                                            showRestorePrompt = false
+                                            android.widget.Toast.makeText(ctx, "Couldn't read that backup.", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
                                 AlertDialog(
                                     onDismissRequest = { showRestorePrompt = false },
                                     title = { Text("Restore your data?") },
@@ -378,18 +396,53 @@ fun RollCallApp() {
                                     confirmButton = {
                                         TextButton(onClick = {
                                             SanctuaryHaptics.success(restoreHaptic)
-                                            showRestorePrompt = false
-                                            viewModel.restoreFromStk { ok ->
-                                                android.widget.Toast.makeText(
-                                                    ctx,
-                                                    if (ok) "Backup restored." else "Couldn't read that backup.",
-                                                    android.widget.Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
+                                            viewModel.restoreFromStk(null) { onResult(it) }
                                         }) { Text("Restore") }
                                     },
                                     dismissButton = {
                                         TextButton(onClick = { showRestorePrompt = false }) { Text("Not now") }
+                                    }
+                                )
+                            }
+
+                            if (restorePassphrasePrompt) {
+                                val ctx = androidx.compose.ui.platform.LocalContext.current
+                                var pass by remember { mutableStateOf("") }
+                                AlertDialog(
+                                    onDismissRequest = { restorePassphrasePrompt = false },
+                                    title = { Text("Enter backup passphrase") },
+                                    text = {
+                                        Column {
+                                            Text("This backup is encrypted. Enter your passphrase to restore it.")
+                                            Spacer(modifier = Modifier.height(12.dp))
+                                            OutlinedTextField(
+                                                value = pass,
+                                                onValueChange = { pass = it },
+                                                singleLine = true,
+                                                label = { Text("Passphrase") },
+                                                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                    },
+                                    confirmButton = {
+                                        TextButton(
+                                            onClick = {
+                                                viewModel.restoreFromStk(pass) { result ->
+                                                    when (result) {
+                                                        AttendanceViewModel.RestoreResult.SUCCESS -> {
+                                                            restorePassphrasePrompt = false
+                                                            android.widget.Toast.makeText(ctx, "Backup restored.", android.widget.Toast.LENGTH_SHORT).show()
+                                                        }
+                                                        else -> android.widget.Toast.makeText(ctx, "Wrong passphrase.", android.widget.Toast.LENGTH_SHORT).show()
+                                                    }
+                                                }
+                                            },
+                                            enabled = pass.isNotBlank()
+                                        ) { Text("Restore") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { restorePassphrasePrompt = false }) { Text("Not now") }
                                     }
                                 )
                             }
