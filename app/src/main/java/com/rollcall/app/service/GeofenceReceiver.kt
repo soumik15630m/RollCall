@@ -39,8 +39,9 @@ class GeofenceReceiver : BroadcastReceiver() {
                 val repository = AttendanceRepository(dao)
                 val state = repository.appState.first()
 
+                val grace = prefs.attendanceGraceMinutes.first()
                 val now = java.time.LocalTime.now()
-                val current = GeoAttendance.currentUnmarkedClass(state, now.hour * 60 + now.minute) ?: return@launch
+                val current = GeoAttendance.currentUnmarkedClass(state, now.hour * 60 + now.minute, grace) ?: return@launch
 
                 repository.setMark(todayKey(), current.periodId, current.subjectId, AttendanceStatus.PRESENT)
 
