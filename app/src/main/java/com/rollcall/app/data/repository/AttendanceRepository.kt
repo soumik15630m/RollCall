@@ -182,6 +182,13 @@ class AttendanceRepository(private val dao: AttendanceDao) {
         dao.insertPeriods(newEntities)
     }
 
+    /** Cheap check used at launch to decide whether to offer a backup restore (reads 3 small tables). */
+    suspend fun hasAnyData(): Boolean {
+        if (dao.getAllSubjects().first().isNotEmpty()) return true
+        if (dao.getAllMarks().first().isNotEmpty()) return true
+        return dao.getAllTasks().first().isNotEmpty()
+    }
+
     suspend fun exportBackup(): BackupSnapshot {
         val subjectList = dao.getAllSubjects().first().map { Subject(it.id, it.name) }
         val routineMap = dao.getAllPeriods().first()

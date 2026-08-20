@@ -73,6 +73,8 @@ class UserPreferencesRepository(private val context: Context) {
         val ATTENDANCE_LOCATIONS = androidx.datastore.preferences.core.stringPreferencesKey("attendance_locations")
         val AUTO_MARK_ENABLED = booleanPreferencesKey("auto_mark_enabled")
         val AUTO_MARK_BACKGROUND = booleanPreferencesKey("auto_mark_background")
+        // Minutes after a class starts during which you can still be marked present / get a late nudge.
+        val ATTENDANCE_GRACE_MINUTES = intPreferencesKey("attendance_grace_minutes")
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -253,6 +255,7 @@ class UserPreferencesRepository(private val context: Context) {
     }
     val autoMarkEnabled: Flow<Boolean> = prefs.map { it[PreferencesKeys.AUTO_MARK_ENABLED] ?: false }
     val autoMarkBackground: Flow<Boolean> = prefs.map { it[PreferencesKeys.AUTO_MARK_BACKGROUND] ?: false }
+    val attendanceGraceMinutes: Flow<Int> = prefs.map { it[PreferencesKeys.ATTENDANCE_GRACE_MINUTES] ?: 10 }
 
     suspend fun setOnboardingShown() {
         context.dataStore.edit { preferences ->
@@ -502,6 +505,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setAutoMarkBackground(enabled: Boolean) {
         context.dataStore.edit { it[PreferencesKeys.AUTO_MARK_BACKGROUND] = enabled }
+    }
+
+    suspend fun setAttendanceGraceMinutes(minutes: Int) {
+        context.dataStore.edit { it[PreferencesKeys.ATTENDANCE_GRACE_MINUTES] = minutes.coerceIn(0, 60) }
     }
 
     /**

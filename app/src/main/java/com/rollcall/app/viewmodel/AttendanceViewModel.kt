@@ -438,7 +438,7 @@ class AttendanceViewModel @Inject constructor(
 
     val state: StateFlow<AppState> = repository.appState
         .onEach {
-            notificationService.scheduleClassAlarms(it, reminderLeadMinutes.value)
+            notificationService.scheduleClassAlarms(it, reminderLeadMinutes.value, attendanceGraceMinutes.value)
             notificationService.scheduleHabitReminders(it)
             notificationService.scheduleDailyReminders()
         }
@@ -1229,6 +1229,13 @@ class AttendanceViewModel @Inject constructor(
     val autoMarkBackground: StateFlow<Boolean> = userPreferencesRepository.autoMarkBackground
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    val attendanceGraceMinutes: StateFlow<Int> = userPreferencesRepository.attendanceGraceMinutes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 10)
+
+    fun setAttendanceGraceMinutes(minutes: Int) {
+        viewModelScope.launch { userPreferencesRepository.setAttendanceGraceMinutes(minutes) }
+    }
+
     fun setAutoMarkEnabled(enabled: Boolean) {
         viewModelScope.launch {
             userPreferencesRepository.setAutoMarkEnabled(enabled)
@@ -1271,6 +1278,20 @@ class AttendanceViewModel @Inject constructor(
         }
     }
 
+    /** Updates a saved place (rename / radius). Re-registers geofences if background marking is on. */
+    fun updateAttendanceLocation(updated: com.rollcall.app.model.AttendanceLocation) {
+        viewModelScope.launch {
+            val list = userPreferencesRepository.attendanceLocations.first().map {
+                if (it.id == updated.id) updated else it
+            }
+            userPreferencesRepository.saveAttendanceLocations(list)
+            if (userPreferencesRepository.autoMarkBackground.first()) {
+                geofenceManager.clear()
+                geofenceManager.register(list)
+            }
+        }
+    }
+
     fun removeAttendanceLocation(id: String) {
         viewModelScope.launch {
             val list = userPreferencesRepository.attendanceLocations.first().filterNot { it.id == id }
@@ -1285,7 +1306,9 @@ class AttendanceViewModel @Inject constructor(
     /** The class scheduled right now that hasn't been marked yet (for the foreground check-in card). */
     fun currentUnmarkedClass(): com.rollcall.app.data.geo.CurrentClass? {
         val now = java.time.LocalTime.now()
-        return com.rollcall.app.data.geo.GeoAttendance.currentUnmarkedClass(state.value, now.hour * 60 + now.minute)
+        return com.rollcall.app.data.geo.GeoAttendance.currentUnmarkedClass(
+            state.value, now.hour * 60 + now.minute, attendanceGraceMinutes.value
+        )
     }
 
     /** Verifies the user is within a saved place and marks the given class present. */
@@ -1361,13 +1384,13 @@ class AttendanceViewModel @Inject constructor(
         return backupJson.encodeToString(snapshot)
     }
 
-    private suspend fun runStkBackup(): Boolean {
+    private suspend fun runStkBackup(): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val ok = runCatching {
             val bytes = stkBackup.wrap(buildStkPayload(), storedPassphrase())
             stkBackup.write(bytes)
         }.getOrDefault(false)
         if (ok) userPreferencesRepository.setLastAutoBackupAt(System.currentTimeMillis())
-        return ok
+        ok
     }
 
     fun backupNowStk(onResult: (Boolean) -> Unit) {
@@ -1384,20 +1407,22 @@ class AttendanceViewModel @Inject constructor(
      */
     fun restoreFromStk(passphrase: String? = null, onResult: (RestoreResult) -> Unit) {
         viewModelScope.launch {
-            val result = runCatching {
-                val bytes = stkBackup.read() ?: return@runCatching RestoreResult.FAILED
-                val effective = passphrase ?: if (stkBackup.isEncrypted(bytes)) storedPassphrase() else null
-                if (stkBackup.isEncrypted(bytes) && effective.isNullOrBlank()) {
-                    return@runCatching RestoreResult.NEEDS_PASSPHRASE
-                }
-                val payload = stkBackup.unwrap(bytes, effective)
-                    ?: return@runCatching if (stkBackup.isEncrypted(bytes)) RestoreResult.NEEDS_PASSPHRASE else RestoreResult.FAILED
-                val snapshot = com.rollcall.app.data.parseBackup(payload, backupJson)
-                repository.importBackup(snapshot, attendanceOnly = false)
-                userPreferencesRepository.importPreferences(snapshot.preferences)
-                RestoreResult.SUCCESS
-            }.getOrDefault(RestoreResult.FAILED)
-            onResult(result)
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val bytes = stkBackup.read() ?: return@runCatching RestoreResult.FAILED
+                    val effective = passphrase ?: if (stkBackup.isEncrypted(bytes)) storedPassphrase() else null
+                    if (stkBackup.isEncrypted(bytes) && effective.isNullOrBlank()) {
+                        return@runCatching RestoreResult.NEEDS_PASSPHRASE
+                    }
+                    val payload = stkBackup.unwrap(bytes, effective)
+                        ?: return@runCatching if (stkBackup.isEncrypted(bytes)) RestoreResult.NEEDS_PASSPHRASE else RestoreResult.FAILED
+                    val snapshot = com.rollcall.app.data.parseBackup(payload, backupJson)
+                    repository.importBackup(snapshot, attendanceOnly = false)
+                    userPreferencesRepository.importPreferences(snapshot.preferences)
+                    RestoreResult.SUCCESS
+                }.getOrDefault(RestoreResult.FAILED)
+            }
+            onResult(result) // back on the main dispatcher for Toast/Compose
         }
     }
 
@@ -1420,14 +1445,14 @@ class AttendanceViewModel @Inject constructor(
     /** True when a valid .stk backup exists but this install has no data yet (fresh reinstall). */
     fun checkRestoreOnLaunch(onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
-            val available = runCatching {
-                if (!stkBackup.exists()) return@runCatching false
-                val snapshot = repository.exportBackup()
-                val empty = snapshot.subjects.isEmpty() && snapshot.tasks.isEmpty() &&
-                    snapshot.rituals.isEmpty() && snapshot.attendance.isEmpty() &&
-                    snapshot.focusSessions.isEmpty()
-                empty
-            }.getOrDefault(false)
+            val available = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    // Only offer a restore when a backup file exists AND this install is empty.
+                    // Both checks are cheap (a MediaStore query + three small table reads).
+                    if (!stkBackup.exists()) return@runCatching false
+                    !repository.hasAnyData()
+                }.getOrDefault(false)
+            }
             onResult(available)
         }
     }

@@ -21,7 +21,8 @@ class SanctuaryBootReceiver : BroadcastReceiver() {
                 val state = repository.appState.first()
                 val prefs = com.rollcall.app.data.preferences.UserPreferencesRepository(context)
                 val leadMinutes = prefs.reminderLeadMinutes.first()
-                notificationService.scheduleClassAlarms(state, leadMinutes)
+                val graceMinutes = prefs.attendanceGraceMinutes.first()
+                notificationService.scheduleClassAlarms(state, leadMinutes, graceMinutes)
                 notificationService.scheduleHabitReminders(state)
                 notificationService.scheduleDailyReminders()
 

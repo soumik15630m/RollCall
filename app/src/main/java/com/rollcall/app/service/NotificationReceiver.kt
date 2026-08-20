@@ -35,7 +35,8 @@ class NotificationReceiver : BroadcastReceiver() {
         val isReminder = intent.action == SanctuaryNotificationService.ACTION_TRIGGER_REMINDER ||
             intent.action == SanctuaryNotificationService.ACTION_TRIGGER_RITUAL_REMINDER ||
             intent.action == SanctuaryNotificationService.ACTION_DAILY_DIGEST ||
-            intent.action == SanctuaryNotificationService.ACTION_STREAK_CHECK
+            intent.action == SanctuaryNotificationService.ACTION_STREAK_CHECK ||
+            intent.action == SanctuaryNotificationService.ACTION_LATE_NUDGE
         if (isReminder && isInQuietHours(context)) return
 
         when (intent.action) {
@@ -59,6 +60,36 @@ class NotificationReceiver : BroadcastReceiver() {
                         )
                     )
                 )
+            }
+
+            SanctuaryNotificationService.ACTION_LATE_NUDGE -> {
+                val subjectName = intent.getStringExtra(SanctuaryNotificationService.EXTRA_SUBJECT_NAME) ?: return
+                val classTime = intent.getStringExtra(SanctuaryNotificationService.EXTRA_CLASS_TIME) ?: ""
+                val periodId = intent.getStringExtra(SanctuaryNotificationService.EXTRA_PERIOD_ID) ?: return
+                val subjectId = intent.getStringExtra(SanctuaryNotificationService.EXTRA_SUBJECT_ID) ?: ""
+
+                val dao = RollCallDatabase.getDatabase(context).attendanceDao()
+                val repository = AttendanceRepository(dao)
+                CoroutineScope(Dispatchers.IO).launch {
+                    // Don't nag if the class was already marked in the meantime.
+                    val already = repository.appState.first().attendance[todayKey()]?.containsKey(periodId) == true
+                    if (already) return@launch
+                    service.showHubAlert(
+                        title = "Running late?",
+                        message = "$subjectName ($classTime) is under way and still unmarked.",
+                        actions = listOf(
+                            SanctuaryNotificationService.NotificationAction(
+                                label = "Mark Present",
+                                action = SanctuaryNotificationService.ACTION_MARK_PRESENT,
+                                extras = mapOf(
+                                    SanctuaryNotificationService.EXTRA_PERIOD_ID to periodId,
+                                    SanctuaryNotificationService.EXTRA_SUBJECT_ID to subjectId
+                                )
+                            )
+                        ),
+                        notificationId = SanctuaryNotificationService.lateNudgeNotificationId(periodId)
+                    )
+                }
             }
 
             SanctuaryNotificationService.ACTION_MARK_PRESENT -> {

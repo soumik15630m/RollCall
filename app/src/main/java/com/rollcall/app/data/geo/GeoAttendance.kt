@@ -16,15 +16,26 @@ object GeoAttendance {
 
     /**
      * Finds the class scheduled at [nowMinutes] (minutes since midnight) today, if any, that hasn't
-     * already been marked. Returns null on weekends/holidays, between classes, or once marked.
+     * already been marked. The window extends [graceMinutes] past the slot end so you can still be
+     * marked if you arrive a little late. Returns null on weekends/holidays, between classes, or
+     * once marked.
      */
-    fun currentUnmarkedClass(state: AppState, nowMinutes: Int, today: String = todayKey()): CurrentClass? {
+    fun currentUnmarkedClass(
+        state: AppState,
+        nowMinutes: Int,
+        graceMinutes: Int = 0,
+        today: String = todayKey()
+    ): CurrentClass? {
         val dayKey = dayKeyFromDateKey(today)
         if (state.holidays.contains(today)) return null
         if (state.settings.weeklyOff.contains(dayKey)) return null
 
         val slots = generateSlots(state.settings)
-        val slot = slots.firstOrNull { nowMinutes >= it.startMinutes && nowMinutes < it.endMinutes } ?: return null
+        // Pick the latest slot whose [start, end + grace) window contains now — the current class,
+        // or the one that just ended if we're still inside its grace window.
+        val slot = slots.lastOrNull {
+            nowMinutes >= it.startMinutes && nowMinutes < it.endMinutes + graceMinutes
+        } ?: return null
 
         val periods = state.routine[dayKey] ?: return null
         val period = periods.getOrNull(slot.index) ?: return null

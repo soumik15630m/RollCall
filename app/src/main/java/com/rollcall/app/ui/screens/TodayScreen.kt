@@ -73,11 +73,13 @@ fun TodayScreen(
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val context = androidx.compose.ui.platform.LocalContext.current
 
-    // Re-evaluate the "class now" check-in prompt roughly every half-minute.
+    // Re-evaluate the "class now" check-in prompt about once a minute — but only while the feature
+    // is on, so devices that don't use it never pay for the periodic wake-up.
     var minuteTick by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(autoMarkEnabled) {
+        if (!autoMarkEnabled) return@LaunchedEffect
         while (true) {
-            kotlinx.coroutines.delay(30_000)
+            kotlinx.coroutines.delay(60_000)
             minuteTick++
         }
     }

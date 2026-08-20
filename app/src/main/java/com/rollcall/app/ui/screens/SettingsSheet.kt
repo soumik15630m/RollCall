@@ -165,6 +165,7 @@ fun SettingsSheetContent(
     val autoMarkEnabled by viewModel.autoMarkEnabled.collectAsState()
     val autoMarkBackground by viewModel.autoMarkBackground.collectAsState()
     val attendanceLocations by viewModel.attendanceLocations.collectAsState()
+    val attendanceGraceMinutes by viewModel.attendanceGraceMinutes.collectAsState()
 
     fun hasFineLocation(): Boolean =
         androidx.core.content.ContextCompat.checkSelfPermission(
@@ -359,6 +360,9 @@ fun SettingsSheetContent(
                 enabled = autoMarkEnabled,
                 background = autoMarkBackground,
                 locations = attendanceLocations,
+                graceMinutes = attendanceGraceMinutes,
+                onSetGrace = { viewModel.setAttendanceGraceMinutes(it) },
+                onUpdateLocation = { viewModel.updateAttendanceLocation(it) },
                 onToggleEnabled = { enable ->
                     if (!enable) {
                         viewModel.setAutoMarkEnabled(false)
@@ -1338,12 +1342,16 @@ private fun LocationAutoMarkCard(
     enabled: Boolean,
     background: Boolean,
     locations: List<com.rollcall.app.model.AttendanceLocation>,
+    graceMinutes: Int,
+    onSetGrace: (Int) -> Unit,
+    onUpdateLocation: (com.rollcall.app.model.AttendanceLocation) -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
     onToggleBackground: (Boolean) -> Unit,
     onAddCurrentLocation: () -> Unit,
     onRemoveLocation: (String) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    var renaming by remember { mutableStateOf<com.rollcall.app.model.AttendanceLocation?>(null) }
     BentoCard {
         Text("AUTOMATIC ATTENDANCE", fontSize = 11.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
         Text(
@@ -1375,23 +1383,43 @@ private fun LocationAutoMarkCard(
                 )
             } else {
                 locations.forEach { loc ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(loc.name, fontSize = 14.sp, color = colors.ink, fontFamily = BodyFont)
-                            Text(
-                                "±${loc.radiusMeters.toInt()}m · ${"%.4f".format(loc.latitude)}, ${"%.4f".format(loc.longitude)}",
-                                fontSize = 11.sp, color = colors.inkFaint, fontFamily = MonoFont
-                            )
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(loc.name, fontSize = 14.sp, color = colors.ink, fontFamily = BodyFont)
+                                Text(
+                                    "${"%.4f".format(loc.latitude)}, ${"%.4f".format(loc.longitude)}",
+                                    fontSize = 11.sp, color = colors.inkFaint, fontFamily = MonoFont
+                                )
+                            }
+                            TextButton(onClick = {
+                                SanctuaryHaptics.tick(haptic)
+                                renaming = loc
+                            }) { Text("Rename") }
+                            TextButton(onClick = {
+                                SanctuaryHaptics.cost(haptic)
+                                onRemoveLocation(loc.id)
+                            }) { Text("Remove") }
                         }
-                        TextButton(onClick = {
-                            SanctuaryHaptics.cost(haptic)
-                            onRemoveLocation(loc.id)
-                        }) { Text("Remove") }
+                        // Radius (how close you must be for it to count).
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Radius", fontSize = 12.sp, color = colors.inkDim)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                StepButton("−") { onUpdateLocation(loc.copy(radiusMeters = (loc.radiusMeters - 25f).coerceIn(50f, 500f))) }
+                                Text("${loc.radiusMeters.toInt()}m", fontSize = 13.sp, fontFamily = MonoFont, color = colors.ink, fontWeight = FontWeight.Bold)
+                                StepButton("+") { onUpdateLocation(loc.copy(radiusMeters = (loc.radiusMeters + 25f).coerceIn(50f, 500f))) }
+                            }
+                        }
                     }
+                    DividerSoft()
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -1399,6 +1427,33 @@ private fun LocationAutoMarkCard(
                 SanctuaryHaptics.tick(haptic)
                 onAddCurrentLocation()
             }) { Text("Add current location") }
+
+            Spacer(modifier = Modifier.height(16.dp))
+            DividerSoft()
+            Spacer(modifier = Modifier.height(12.dp))
+            // Late buffer / grace period.
+            SettingRow("Late buffer") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StepButton("−") { onSetGrace((graceMinutes - 5).coerceIn(0, 60)) }
+                    Text(
+                        if (graceMinutes == 0) "Off" else "${graceMinutes}m",
+                        fontSize = 14.sp, fontFamily = MonoFont, color = colors.ink, fontWeight = FontWeight.Bold
+                    )
+                    StepButton("+") { onSetGrace((graceMinutes + 5).coerceIn(0, 60)) }
+                }
+            }
+            Text(
+                text = if (graceMinutes == 0) {
+                    "No grace window: check-in and auto-mark only count during the class slot itself."
+                } else {
+                    "You can still be marked present up to ${graceMinutes} min after a class starts. If it's still unmarked by then, you'll get a \"Running late?\" reminder with a one-tap Mark present."
+                },
+                fontSize = 12.sp,
+                color = colors.inkFaint,
+                fontFamily = BodyFont,
+                lineHeight = 17.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
             DividerSoft()
@@ -1425,6 +1480,50 @@ private fun LocationAutoMarkCard(
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
+    }
+
+    renaming?.let { loc ->
+        var name by remember(loc.id) { mutableStateOf(loc.name) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Rename place") },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text("Name") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onUpdateLocation(loc.copy(name = name.trim().ifBlank { loc.name }))
+                        renaming = null
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun StepButton(symbol: String, onClick: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(colors.surfaceMuted)
+            .clickable {
+                SanctuaryHaptics.tick(haptic)
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(symbol, fontSize = 16.sp, color = colors.inkDim)
     }
 }
 

@@ -53,19 +53,18 @@ class SanctuaryNotificationService(private val context: Context) {
         }
     }
 
-    fun scheduleClassAlarms(state: AppState, leadMinutes: Int = 5) {
+    fun scheduleClassAlarms(state: AppState, leadMinutes: Int = 5, graceMinutes: Int = 0) {
         val today = todayKey()
         val dayKey = dayKeyFromDateKey(today)
         val slots = generateSlots(state.settings)
         val periods = state.routine[dayKey] ?: return
+        val now = LocalDateTime.now()
 
         periods.forEachIndexed { idx, p ->
             if (p.subjectId.isNotEmpty()) {
                 val slot = slots.getOrNull(idx) ?: return@forEachIndexed
                 val classTime = LocalTime.of(slot.startMinutes / 60, slot.startMinutes % 60)
                 val reminderTime = classTime.minusMinutes(leadMinutes.toLong())
-
-                val now = LocalDateTime.now()
                 val alarmDateTime = LocalDateTime.of(LocalDate.now(), reminderTime)
 
                 if (alarmDateTime.isAfter(now)) {
@@ -76,18 +75,40 @@ class SanctuaryNotificationService(private val context: Context) {
                         putExtra(EXTRA_CLASS_TIME, slot.label)
                         putExtra(EXTRA_PERIOD_ID, p.id)
                     }
-
                     val pendingIntent = PendingIntent.getBroadcast(
                         context,
                         p.id.hashCode(),
                         intent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
-
                     scheduleWake(
                         alarmDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
                         pendingIntent
                     )
+                }
+
+                // Late nudge: graceMinutes after the class starts, if still unmarked, remind to check in.
+                if (graceMinutes > 0) {
+                    val nudgeDateTime = LocalDateTime.of(LocalDate.now(), classTime.plusMinutes(graceMinutes.toLong()))
+                    if (nudgeDateTime.isAfter(now)) {
+                        val nudgeIntent = Intent(context, NotificationReceiver::class.java).apply {
+                            action = ACTION_LATE_NUDGE
+                            putExtra(EXTRA_SUBJECT_NAME, state.subjectName(p.subjectId))
+                            putExtra(EXTRA_SUBJECT_ID, p.subjectId)
+                            putExtra(EXTRA_CLASS_TIME, slot.label)
+                            putExtra(EXTRA_PERIOD_ID, p.id)
+                        }
+                        val nudgePending = PendingIntent.getBroadcast(
+                            context,
+                            ("late_" + p.id).hashCode(),
+                            nudgeIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        scheduleWake(
+                            nudgeDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                            nudgePending
+                        )
+                    }
                 }
             }
         }
@@ -246,8 +267,10 @@ class SanctuaryNotificationService(private val context: Context) {
         const val ACTION_COMPLETE_TASK = "com.rollcall.app.COMPLETE_TASK"
         const val ACTION_DAILY_DIGEST = "com.rollcall.app.DAILY_DIGEST"
         const val ACTION_STREAK_CHECK = "com.rollcall.app.STREAK_CHECK"
+        const val ACTION_LATE_NUDGE = "com.rollcall.app.LATE_NUDGE"
         const val DIGEST_NOTIFICATION_ID = 900001
         const val STREAK_NOTIFICATION_ID = 900002
+        fun lateNudgeNotificationId(periodId: String): Int = ("late_$periodId").hashCode()
         const val EXTRA_TASK_ID = "task_id"
         const val EXTRA_TASK_TITLE = "task_title"
         const val EXTRA_PERIOD_ID = "period_id"
