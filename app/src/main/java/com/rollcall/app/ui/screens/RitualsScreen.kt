@@ -229,6 +229,19 @@ private fun HabitHeatmap(marks: List<com.rollcall.app.data.local.RitualMarkEntit
                 }
             }
         }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Less", fontSize = 9.sp, color = colors.inkFaint)
+            listOf(
+                colors.surfaceMuted,
+                Sage.copy(alpha = 0.45f),
+                Sage.copy(alpha = 0.7f),
+                Sage
+            ).forEach { c ->
+                Box(modifier = Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(c))
+            }
+            Text("More", fontSize = 9.sp, color = colors.inkFaint)
+        }
     }
 }
 

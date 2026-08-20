@@ -97,6 +97,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -307,7 +310,14 @@ fun TasksScreen(
                         }
                     },
                     keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submitQuickAdd() })
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submitQuickAdd() }),
+                    supportingText = {
+                        Text(
+                            "Type naturally — dates (tomorrow, fri, in 3 days), times (5pm), !high, #Subject",
+                            fontSize = 11.sp,
+                            color = colors.inkFaint
+                        )
+                    }
                 )
 
                 if (!selectedSubjectFilter.isNullOrBlank()) {
@@ -428,6 +438,22 @@ fun TasksScreen(
                                         }
                                         true
                                     }
+                                    SwipeToDismissBoxValue.EndToStart -> {
+                                        // Swipe left to archive, with an undo.
+                                        if (task.isArchived) return@rememberSwipeToDismissBoxState false
+                                        SanctuaryHaptics.cost(haptic)
+                                        viewModel.archiveTask(task.id)
+                                        scope.launch {
+                                            val undo = snackbarHostState.showSnackbar(
+                                                message = "Task archived",
+                                                actionLabel = "Undo"
+                                            )
+                                            if (undo == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                                viewModel.unarchiveTask(task.id)
+                                            }
+                                        }
+                                        true
+                                    }
                                     else -> false
                                 }
                             }
@@ -435,14 +461,25 @@ fun TasksScreen(
 
                         SwipeToDismissBox(
                             state = dismissState,
-                            enableDismissFromEndToStart = false,
+                            enableDismissFromEndToStart = !task.isArchived,
                             backgroundContent = {
+                                val towardEnd = dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .clip(RoundedCornerShape(24.dp))
-                                        .background(Sage.copy(alpha = 0.2f))
-                                )
+                                        .background(
+                                            if (towardEnd) Sage.copy(alpha = 0.2f) else Terracotta.copy(alpha = 0.18f)
+                                        ),
+                                    contentAlignment = if (towardEnd) Alignment.CenterStart else Alignment.CenterEnd
+                                ) {
+                                    Text(
+                                        text = if (towardEnd) "  Complete" else "Archive  ",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (towardEnd) Sage else Terracotta
+                                    )
+                                }
                             },
                             content = {
                                 TaskItem(
@@ -600,8 +637,37 @@ private fun ProductivityStats(tasks: List<Task>, modifier: Modifier = Modifier) 
         count
     }
 
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+
     BentoCard(modifier = modifier) {
-        Text("PRODUCTIVITY", fontSize = 10.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    SanctuaryHaptics.tick(haptic)
+                    expanded = !expanded
+                }
+                .padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("PRODUCTIVITY", fontSize = 10.sp, letterSpacing = 1.5.sp, color = Sage, fontWeight = FontWeight.Bold)
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = if (expanded) "Collapse" else "Expand",
+                tint = colors.inkFaint
+            )
+        }
+        if (!expanded) {
+            Text(
+                "$doneToday today · $weekTotal this week${if (streak > 0) " · ${streak}d streak" else ""}",
+                fontSize = 12.sp,
+                color = colors.inkFaint,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            return@BentoCard
+        }
         Spacer(modifier = Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -658,6 +724,7 @@ private fun FilterPill(label: String, active: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
             .background(if (active) Sage else colors.surfaceMuted)
+            .semantics { role = Role.Button }
             .clickable {
                 SanctuaryHaptics.tick(haptic)
                 onClick()
