@@ -77,6 +77,8 @@ class UserPreferencesRepository(private val context: Context) {
         val ATTENDANCE_GRACE_MINUTES = intPreferencesKey("attendance_grace_minutes")
         // Opt-in: only auto-mark a class when you're at a place assigned to that class's subject.
         val LOCATION_PER_SUBJECT = booleanPreferencesKey("location_per_subject")
+        // Once the user dismisses the "restore backup?" launch prompt, stop asking on this install.
+        val RESTORE_PROMPT_DISMISSED = booleanPreferencesKey("restore_prompt_dismissed")
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -259,6 +261,7 @@ class UserPreferencesRepository(private val context: Context) {
     val autoMarkBackground: Flow<Boolean> = prefs.map { it[PreferencesKeys.AUTO_MARK_BACKGROUND] ?: false }
     val attendanceGraceMinutes: Flow<Int> = prefs.map { it[PreferencesKeys.ATTENDANCE_GRACE_MINUTES] ?: 10 }
     val locationPerSubject: Flow<Boolean> = prefs.map { it[PreferencesKeys.LOCATION_PER_SUBJECT] ?: false }
+    val restorePromptDismissed: Flow<Boolean> = prefs.map { it[PreferencesKeys.RESTORE_PROMPT_DISMISSED] ?: false }
 
     suspend fun setOnboardingShown() {
         context.dataStore.edit { preferences ->
@@ -516,6 +519,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setLocationPerSubject(enabled: Boolean) {
         context.dataStore.edit { it[PreferencesKeys.LOCATION_PER_SUBJECT] = enabled }
+    }
+
+    suspend fun setRestorePromptDismissed(dismissed: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.RESTORE_PROMPT_DISMISSED] = dismissed }
     }
 
     /**

@@ -291,7 +291,8 @@ fun SanctuaryScreen(
                                 viewModel = viewModel,
                                 onOpenSubject = { openSubjectId = it },
                                 sharedTransitionScope = sharedTransitionScope,
-                                animatedVisibilityScope = animatedVisibilityScope
+                                animatedVisibilityScope = animatedVisibilityScope,
+                                embedded = true
                             )
                             "logs" -> if (!compactLogs) LogsScreen(viewModel = viewModel, embedded = true)
                             "settings" -> SettingsSheetContent(

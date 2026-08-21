@@ -22,8 +22,20 @@ class LocationProvider(private val context: Context) {
     suspend fun currentLocation(): Location? {
         if (!hasFineLocation()) return null
         val client = LocationServices.getFusedLocationProviderClient(context)
-        return suspendCancellableCoroutine { cont ->
+        val fix = suspendCancellableCoroutine<Location?> { cont ->
             client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                .addOnSuccessListener { cont.resume(it) }
+                .addOnFailureListener { cont.resume(null) }
+        }
+        // A cold GPS often returns null for a fresh high-accuracy fix; fall back to the last known
+        // position so the map can still center somewhere sensible.
+        return fix ?: lastLocation(client)
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun lastLocation(client: com.google.android.gms.location.FusedLocationProviderClient): Location? {
+        return suspendCancellableCoroutine { cont ->
+            client.lastLocation
                 .addOnSuccessListener { cont.resume(it) }
                 .addOnFailureListener { cont.resume(null) }
         }

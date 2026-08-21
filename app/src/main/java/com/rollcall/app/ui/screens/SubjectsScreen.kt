@@ -44,10 +44,26 @@ fun SubjectsScreen(
     viewModel: AttendanceViewModel,
     onOpenSubject: (String) -> Unit, // Legacy for single pane navigation if needed
     sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    embedded: Boolean = false
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isPerfectWeek by viewModel.isPerfectWeek.collectAsStateWithLifecycle()
+
+    // When embedded inside Sanctuary's vertical scroll, the ListDetailPaneScaffold cannot be used
+    // (it fills available height, which is infinite in a scroll and crashes at measure). Render the
+    // wrap-height list directly and defer detail navigation to the host via [onOpenSubject].
+    if (embedded) {
+        SubjectsList(
+            viewModel = viewModel,
+            isPerfectWeek = isPerfectWeek,
+            onSubjectClick = onOpenSubject,
+            sharedTransitionScope = sharedTransitionScope,
+            animatedVisibilityScope = animatedVisibilityScope
+        )
+        return
+    }
+
     val navigator = rememberListDetailPaneScaffoldNavigator<String>()
 
     ListDetailPaneScaffold(

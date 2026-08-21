@@ -23,6 +23,7 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
+import kotlinx.coroutines.launch
 
 /**
  * Full-screen map picker (OpenStreetMap via osmdroid - no API key needed). Tap the map to drop a
@@ -50,6 +51,22 @@ fun MapPickerDialog(
     var point by remember { mutableStateOf(startPoint) }
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var radius by remember { mutableStateOf(existing?.radiusMeters ?: 120f) }
+    var mapRef by remember { mutableStateOf<MapView?>(null) }
+    val locationProvider = remember { com.rollcall.app.data.geo.LocationProvider(context) }
+    val scope = rememberCoroutineScope()
+
+    fun centerOnMe() {
+        // Fetch a fix and recenter; used on open (when there is no start point) and via the button.
+        scope.launch {
+            locationProvider.currentLocation()?.let { loc ->
+                mapRef?.controller?.animateTo(GeoPoint(loc.latitude, loc.longitude))
+                mapRef?.controller?.setZoom(16.5)
+            }
+        }
+    }
+
+    // If we opened without a known location, actively try to center on the user.
+    LaunchedEffect(Unit) { if (startPoint == null) centerOnMe() }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
@@ -71,6 +88,7 @@ fun MapPickerDialog(
                         modifier = Modifier.fillMaxSize(),
                         factory = { ctx ->
                             MapView(ctx).apply {
+                                mapRef = this
                                 setTileSource(TileSourceFactory.MAPNIK)
                                 setMultiTouchControls(true)
                                 if (point != null) {
@@ -124,6 +142,10 @@ fun MapPickerDialog(
                             )
                         }
                     }
+                    FilledTonalButton(
+                        onClick = { centerOnMe() },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                    ) { Text("Locate me") }
                 }
 
                 Column(

@@ -1497,8 +1497,14 @@ class AttendanceViewModel @Inject constructor(
     }
 
     /** True when a valid .stk backup exists but this install has no data yet (fresh reinstall). */
+    /** The user chose "Not now" on the launch restore prompt; stop asking on this install. */
+    fun dismissRestorePrompt() {
+        viewModelScope.launch { userPreferencesRepository.setRestorePromptDismissed(true) }
+    }
+
     fun checkRestoreOnLaunch(onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
+            if (userPreferencesRepository.restorePromptDismissed.first()) { onResult(false); return@launch }
             val available = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
                     // Only offer a restore when a backup file exists AND this install is empty.

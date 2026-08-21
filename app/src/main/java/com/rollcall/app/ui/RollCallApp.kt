@@ -411,7 +411,7 @@ fun RollCallApp() {
                                     }
                                 }
                                 AlertDialog(
-                                    onDismissRequest = { showRestorePrompt = false },
+                                    onDismissRequest = { showRestorePrompt = false; viewModel.dismissRestorePrompt() },
                                     title = { Text("Restore your data?") },
                                     text = { Text("We found a RollCall backup on this device. Restore it to bring back your subjects, attendance, tasks, habits, focus history and settings.") },
                                     confirmButton = {
@@ -421,7 +421,7 @@ fun RollCallApp() {
                                         }) { Text("Restore") }
                                     },
                                     dismissButton = {
-                                        TextButton(onClick = { showRestorePrompt = false }) { Text("Not now") }
+                                        TextButton(onClick = { showRestorePrompt = false; viewModel.dismissRestorePrompt() }) { Text("Don't ask again") }
                                     }
                                 )
                             }

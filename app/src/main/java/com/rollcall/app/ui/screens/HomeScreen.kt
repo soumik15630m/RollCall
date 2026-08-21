@@ -59,6 +59,7 @@ fun HomeScreen(
     val homeSummaryOrder by viewModel.homeSummaryOrder.collectAsStateWithLifecycle()
 
     val harmonyScore by viewModel.harmonyScore.collectAsStateWithLifecycle()
+    val overallPct by viewModel.overallPct.collectAsStateWithLifecycle()
     val currentStatus by viewModel.currentStatus.collectAsStateWithLifecycle()
 
     val timeLeft by viewModel.focusTimeLeft.collectAsStateWithLifecycle()
@@ -274,7 +275,8 @@ fun HomeScreen(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     StatusCard(
                         title = "Attendance",
-                        value = "$harmonyScore%",
+                        // Avoid a misleading "100%" before any subject/class exists.
+                        value = if (state.subjects.isEmpty()) "-" else "$overallPct%",
                         color = Sage,
                         modifier = Modifier.weight(1f),
                     )
