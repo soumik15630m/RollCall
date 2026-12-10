@@ -15,8 +15,8 @@ android {
         applicationId = "com.rollcall.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.2"
     }
 
     signingConfigs {
@@ -110,4 +110,7 @@ dependencies {
     implementation(libs.glance.appwidget)
     implementation(libs.coil.compose)
     debugImplementation(libs.androidx.ui.tooling)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

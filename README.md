@@ -54,6 +54,16 @@ Requirements: JDK 17 and the Android SDK (compileSdk 35, minSdk 26).
 
 Outputs land in `app/build/outputs/apk/`.
 
+### Tests
+
+```
+./gradlew :app:testDebugUnitTest
+```
+
+Unit tests cover the attendance math (conducted/remaining/bunk planning, day and subject
+status), the routine/time-slot generator, geofence-based auto-marking, and backup
+encryption. They run on every push and pull request via `.github/workflows/ci.yml`.
+
 ### Signing
 
 Release builds are signed with a dedicated key at `signing/rollcall-release.jks`
