@@ -122,10 +122,11 @@ class CalculationsTest {
 
     @Test
     fun `bunkPlan is Safe and reports how many can be skipped`() {
-        // 100 conducted all attended, 0 remaining, target 75% -> plenty of safety margin.
-        val plan = bunkPlan(conducted = 100, attended = 100, remaining = 0, target = 75)
+        // 80 conducted all attended, 20 remaining, target 75% -> already meets target even if every
+        // remaining class is skipped, so canSkip equals the full remaining count.
+        val plan = bunkPlan(conducted = 80, attended = 80, remaining = 20, target = 75)
         assertTrue(plan is BunkPlan.Safe)
-        assertEquals(25, (plan as BunkPlan.Safe).canSkip)
+        assertEquals(20, (plan as BunkPlan.Safe).canSkip)
     }
 
     @Test

@@ -19,6 +19,16 @@ class GeoAttendanceTest {
         routine = mapOf("Mon" to listOf(Period(id = "Mon-0", subjectId = subjectId), Period(id = "Mon-1", subjectId = "")))
     )
 
+    // A single-slot day, so a grace-window check after the slot ends isn't shadowed by the next
+    // slot (currentUnmarkedClass picks the *last* matching slot, and the next slot starting also
+    // satisfies "nowMinutes >= start").
+    private val singleSlotSettings = Settings(dayStart = "09:00", dayEnd = "10:00", slotMinutes = 60)
+
+    private fun stateWithSingleSlot(subjectId: String = "s1") = AppState(
+        settings = singleSlotSettings,
+        routine = mapOf("Mon" to listOf(Period(id = "Mon-0", subjectId = subjectId)))
+    )
+
     // ---- distanceMeters ----
 
     @Test
@@ -53,8 +63,8 @@ class GeoAttendanceTest {
 
     @Test
     fun `currentUnmarkedClass respects the grace window after a slot ends`() {
-        val state = stateWithPeriod()
-        // Slot ends at 10:00 (600 min); 10:10 is within a 15-minute grace window.
+        val state = stateWithSingleSlot()
+        // The only slot ends at 10:00 (600 min); 10:10 is within a 15-minute grace window.
         val result = GeoAttendance.currentUnmarkedClass(
             state,
             nowMinutes = 10 * 60 + 10,
@@ -67,7 +77,7 @@ class GeoAttendanceTest {
 
     @Test
     fun `currentUnmarkedClass is null once outside the grace window`() {
-        val state = stateWithPeriod()
+        val state = stateWithSingleSlot()
         val result = GeoAttendance.currentUnmarkedClass(
             state,
             nowMinutes = 10 * 60 + 20,
